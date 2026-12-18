@@ -7,6 +7,7 @@ const { reading } = Astro.props;
 <div role="status" aria-label="Preparing the computer">
   <video id="ink" aria-hidden="true" width="144" height="144" poster={poster}
     muted playsinline loop autoplay={!reading} preload="none">
+    <source src="/computer/ink-mobile.mp4" type="video/mp4" media="(max-aspect-ratio: 4/5) and (prefers-reduced-motion: no-preference)" />
     <source src="/computer/ink.mp4" type="video/mp4" media="(prefers-reduced-motion: no-preference)" />
   </video>
 </div>

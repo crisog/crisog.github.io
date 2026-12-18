@@ -1,12 +1,18 @@
 import * as THREE from "three/webgpu";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
+import { normalView, positionViewDirection } from "three/tsl";
 
-export async function createOrb() {
-  const { scene, animations } = await new GLTFLoader().loadAsync(
-    "/computer/orb.glb",
-  );
+export function createOrb(
+  { scene, animations }: GLTF,
+  skyReflection: THREE.Node<"vec3">,
+) {
+  const shell = scene.getObjectByName("Crystal");
   const core = scene.getObjectByName("Ink");
-  if (!(core instanceof THREE.Mesh) || !core.material.map) {
+  if (
+    !(core instanceof THREE.Mesh) ||
+    !core.material.map ||
+    !(shell instanceof THREE.Mesh)
+  ) {
     throw new Error("Missing ink sphere");
   }
 
@@ -19,13 +25,34 @@ export async function createOrb() {
   map.flipY = false;
   map.colorSpace = THREE.SRGBColorSpace;
   ctx.drawImage(still, 0, 0);
-  core.material = new THREE.MeshBasicMaterial({ map, color: 0xcecece });
+  core.material = new THREE.MeshBasicMaterial({ map, color: 0xe4e4e4 });
+  // Reflect the same window as the CRT, with stronger reflections at grazing angles.
+  const glass = new THREE.MeshStandardNodeMaterial({
+    transparent: true,
+    depthWrite: false,
+    roughness: 0.17,
+    opacity: 0.18,
+    color: 0x121316,
+  });
+  const grazing = normalView
+    .dot(positionViewDirection)
+    .saturate()
+    .oneMinus()
+    .pow(5);
+  glass.emissiveNode = skyReflection
+    .mul(grazing.mul(3).add(2.3))
+    .add(grazing.mul(0.4));
+  shell.material = glass;
   scene.traverse((part) => {
     if (part instanceof THREE.Mesh) {
-      part.castShadow = part.name !== "Crystal";
+      part.castShadow = part !== shell;
       part.receiveShadow = true;
     }
   });
+
+  const spill = new THREE.PointLight(0xd6e2f5, 0.15, 1.27);
+  spill.position.copy(core.position);
+  scene.add(spill);
 
   const mixer = new THREE.AnimationMixer(scene);
   mixer.clipAction(animations[0]).play();
@@ -35,7 +62,7 @@ export async function createOrb() {
     const playing =
       !video.paused && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA;
     mixer.setTime(playing ? video.currentTime : 0);
-    ctx.drawImage(playing ? video : still, 0, 0);
+    ctx.drawImage(playing ? video : still, 0, 0, canvas.width, canvas.height);
     map.needsUpdate = true;
   }
   return { scene, bounds, draw };
