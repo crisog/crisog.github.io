@@ -20,16 +20,20 @@ export function startClock(onTime?: (hour: number) => void) {
     hourCycle: "h23",
   });
 
+  function setLabel(id: string, text: string) {
+    const element = document.getElementById(id);
+    if (element && element.textContent !== text) {
+      element.textContent = text;
+    }
+  }
+
   function tick() {
     if (document.hidden) {
       return;
     }
     const now = new Date();
-    const clock = document.querySelector("#desktop header time");
-    const text = `${date.format(now)} ${time.format(now)}`;
-    if (clock && clock.textContent !== text) {
-      clock.textContent = text;
-    }
+    setLabel("date", date.format(now));
+    setLabel("clock", time.format(now));
     const hour = Number(hourOfDay.format(now));
     onTime?.(hour + now.getUTCMinutes() / 60 + now.getUTCSeconds() / 3600);
   }
@@ -94,6 +98,10 @@ export async function createRoom(scene: THREE.Scene) {
 
   const wall = roomPlane(plaster, 0x696765);
   wall.position.set(0, 12, -3.45);
+  const sideWall = wall.clone();
+  sideWall.rotation.y = Math.PI / 2;
+  sideWall.position.set(-12, 12, 0);
+  scene.add(sideWall);
 
   const sun = new THREE.SpotLight(0xffffff, 0, 52, 0.37, 0.94);
   sun.target.position.set(-2.8, 1.7, -1.5);

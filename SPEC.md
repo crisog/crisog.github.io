@@ -7,7 +7,7 @@ Visitors explore projects, writing and the profile inside a 3D computer.
 - REQ-PC-001. Keep an editable Blender scene. Export its case, keyboard, START key, curved glass and display to glTF. The key must move independently.
 - REQ-PC-002. Render the model with [Three.js WebGPURenderer](https://threejs.org/docs/pages/WebGPURenderer.html). Start with a dark screen and one illuminated START key.
 - REQ-PC-003. A click, tap or Enter powers the CRT on. Show the supplied portrait and allow shutdown. Keep the key usable after a resize.
-- REQ-PC-004. Always play the key and CRT cues on power on and shutdown. The Fan noise switch controls only the background hum. Start with the fan off on each fresh visit. Fade the fan on shutdown. Silence it in a hidden tab.
+- REQ-PC-004. Always play the key and CRT cues on power on and shutdown. The “Background noise” switch controls only the background hum. Start with the hum off on each fresh visit. Fade the hum on shutdown. Silence it in a hidden tab.
 - REQ-PC-005. Center the CRT after boot and show a desktop over the portrait. Visitors can browse projects and writing, open the profile and shut down from the desktop.
 - REQ-PC-006. Serve the computer at /. Leave the desktop title area blank. Retire the separate preview page.
 - REQ-PC-007. Keep navigation inside the CRT across projects, the writing index, About and the résumé. Preserve direct URLs, browser history, the powered scene and the sound setting during navigation. Show project details before external destinations.
@@ -15,9 +15,13 @@ Visitors explore projects, writing and the profile inside a 3D computer.
 - REQ-PC-009. Render articles immediately, independent of the model. Use 18–20px warm text, amber headings and links, and a column of about 70 characters. Give code and figures extra room. Keep scanlines off the text.
 - REQ-PC-010. Disable sound and hide the control in articles, including when following a link to another post. Restore the previous preference on return to the computer.
 - REQ-PC-011. Generate a static Markdown representation for each public page by appending .md to the path without the trailing slash. Provide /index.md for the homepage. Use only published content. Preserve examples, diagrams, images and links.
-- REQ-PC-012. Use a black sphere favicon with white brushstrokes from the profile picture and the browser title `crisog` across the site. Show the date as `YYYY-MM-DD` followed by a 12-hour clock with AM and PM in Atlantic Standard Time (UTC−4) throughout the year, regardless of visitor location.
+- REQ-PC-012. Use a black sphere favicon with white brushstrokes from the profile picture and the browser title `crisog` across the site. Align the date (`YYYY-MM-DD`) to the left of the desktop menu bar. Keep the 12-hour clock with AM and PM on the right beside the power button. Both use Atlantic Standard Time (UTC−4) throughout the year, regardless of visitor location.
 - REQ-PC-013. Light the desk, wall, computer and reflected window using the same Santo Domingo time as the clock. Blend morning sun, neutral midday light, golden hour and cool night continuously without reloading. Keep START visible, the display legible and articles independent of the room.
 - REQ-PC-014. Use “You can call me Cris :)” as the About heading in HTML and Markdown.
+- REQ-PC-015. The top key in the right column and X reveal a hidden X-ray. An amber scan exposes a translucent case and the internal hardware. Inspect with the pointer or touch. The same key or Escape returns to the prior view.
+- REQ-PC-016. START works during inspection. The cathode warms and fades with power. Opening a project boosts the animated bus traces. Preserve optional background audio, article silence and reduced motion. Load internal geometry only on demand.
+- REQ-PC-017. Keep the design unbranded. Base the cutaway on the [1981 universal board](https://www.zimmers.net/anonftp/pub/cbm/schematics/computers/pet/univ/8032080-7.gif) and [12-inch display circuit](https://www.zimmers.net/anonftp/pub/cbm/schematics/computers/pet/univ/display_321448.pdf). Show dual-inline chips, two banks of eight DRAMs, passive cooling, a transformer and a single-gun CRT. The traces illustrate bus activity.
+- REQ-PC-018. Keep the case shadow on the desk and wall throughout the scan, at full reveal and on return.
 
 ## Scope and acceptance
 
@@ -26,14 +30,16 @@ A fresh visit to / starts powered off. A direct content link opens silently. Art
 - [ ] Open the export in the browser. Activate START and see the portrait. Shut down and repeat.
 - [ ] Reopen the Blender file and inspect the separate meshes.
 - [ ] Check keyboard and touch input, desktop and phone framing, and the renderer backend.
-- [ ] Check key, startup and shutdown audio with the fan off and on. Confirm silent idle by default and after reload. Enter on the fan control must leave power unchanged.
+- [ ] Check key, startup and shutdown audio with the hum off and on. Confirm silent idle by default and after reload. Enter on the hum control must leave power unchanged.
 - [ ] Open and close each window with the mouse, keyboard or touch. Verify centered framing after resize and shutdown from the desktop.
 - [ ] Open a project, follow an article series, return through browser history and read the résumé. Verify the same canvas throughout.
 - [ ] Check that direct links and the site navigation work if the renderer cannot load.
 - [ ] Enter and exit a post using the keyboard, pointer and browser history. Check the camera in both directions and with reduced motion.
 - [ ] Open direct links and heading links. Read text, code, diagrams and tables on desktop and phone widths without page-wide horizontal scrolling.
-- [ ] Measure silence in posts and check the return trip from both fan settings.
+- [ ] Measure silence in posts and check the return trip from both hum settings.
 - [ ] Request each Markdown file over HTTP and verify content, code samples and links. Check that draft and unknown URLs return 404.
 - [ ] Check the icon at tab sizes and verify the desktop date and clock in different browser time zones, including noon, midnight and the year boundary.
 - [ ] Advance the same browser session through the four lighting conditions and midnight. Check power controls, reduced motion, time zones, the reader and sound.
 - [ ] Check the tab title and favicon on all pages and the greeting in both About formats.
+- [ ] Discover the service key, inspect the powered and unpowered hardware, test activity and power, return and navigate on desktop and mobile.
+- [ ] At 8 AM AST, toggle X twice. Hold each view past a clock tick and check the stripes of sunlight around the case.

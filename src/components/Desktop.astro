@@ -27,7 +27,8 @@ const apps = [
   ) : (
     <>
       <header class="menu">
-        <time title="Atlantic Standard Time (UTC−4)"></time>
+        <time id="date" title="Santo Domingo"></time>
+        <time id="clock" title="Atlantic Standard Time (UTC−4)"></time>
         <button id="shutdown" aria-label="Shut down computer" title="Shut down">
           <svg viewBox="0 0 16 16" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
             <path d="M8 1v7M4 4a6 6 0 1 0 8 0" />
@@ -62,10 +63,11 @@ const apps = [
   const machine = document.querySelector<HTMLElement>("#machine");
   const canvas = document.querySelector("canvas");
   const button = document.querySelector<HTMLButtonElement>("#power");
+  const serviceButton = document.querySelector<HTMLButtonElement>("#service");
   const sound = document.querySelector<HTMLButtonElement>("#sound");
   const status = document.querySelector<HTMLElement>("[role=status]");
-  if (machine && canvas && button && sound && status) {
-    showWorkstation({ machine, canvas, button, sound }).catch((error) => {
+  if (machine && canvas && button && serviceButton && sound && status) {
+    showWorkstation({ machine, canvas, button, serviceButton, sound }).catch((error) => {
       console.error(error);
       machine.hidden = true;
       startClock();
@@ -119,6 +121,13 @@ const apps = [
     top: 6.7%;
     left: 9%;
     right: 9%;
+  }
+  .menu time {
+    white-space: nowrap;
+  }
+  #date {
+    margin-right: auto;
+    padding-left: 2cqw;
   }
   header strong {
     flex: 1;

@@ -44,23 +44,21 @@ const shutdown = defineCue({
   ],
 });
 
-const fan = defineCue({
+const hum = defineCue({
   room: 0,
   layers: [
     noise({
       color: "pink",
       frequency: 390,
       q: 0.68,
-      peak: 0.066,
+      peak: 0.031,
       attack: 0.9,
       sustain: 0.8,
       release: 0.55,
       tremolo: { rate: 0.32, depth: 0.08 },
     }),
     tone({
-      frequency: 75,
-      glideTo: 119,
-      glideTime: 0.85,
+      frequency: 120,
       attack: 0.86,
       peak: 0.006,
       sustain: 0.75,
@@ -75,22 +73,22 @@ type SoundParams = {
 };
 
 export function setupSound({ control, isPowered }: SoundParams) {
-  let motor: Handle | undefined;
+  let background: Handle | undefined;
 
   function updateSound() {
     control.hidden = Boolean(document.getElementById("reader"));
     const audible = !control.hidden && !document.hidden;
     setEnabled(audible);
     if (audible && isPowered() && control.ariaPressed === "true") {
-      motor ??= start(fan);
+      background ??= start(hum);
       return;
     }
     if (isPowered()) {
-      motor?.stop();
+      background?.stop();
     } else {
-      motor?.release();
+      background?.release();
     }
-    motor = undefined;
+    background = undefined;
   }
 
   updateSound();
