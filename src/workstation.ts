@@ -242,6 +242,8 @@ export async function showWorkstation({
   }
 
   let weather: Weather | undefined;
+  let nextStrike = 0;
+  let lastStrike = -Infinity;
   const audio = setupSound({
     control: sound,
     isPowered: () => (switching ? !on : on),
@@ -330,6 +332,11 @@ export async function showWorkstation({
   function frame(now: number) {
     const elapsed = Math.min(now - previous, 100);
     const raining = !reader && Boolean(weather?.rain);
+    if (weather?.storm && !reader && !document.hidden && now >= nextStrike) {
+      lastStrike = now;
+      nextStrike = now + 14000 + Math.random() * 26000;
+      audio.thunder();
+    }
     const moving = service.moving || view.distanceToSquared(pointer) > 0.00001;
     const zooming = reader ? readerZoom < 1 : readerZoom > 0;
     if (
@@ -382,7 +389,12 @@ export async function showWorkstation({
       room.dust.rotation.z += elapsed * 0.000025;
     }
     if (!reader && (dirty || (raining && !motion.matches))) {
-      room.rain(weather, motion.matches ? 0 : now / 1000);
+      const age = now - lastStrike;
+      const { smoothstep } = THREE.MathUtils;
+      const flash = motion.matches
+        ? 0
+        : smoothstep(age, 0, 120) * (1 - smoothstep(age, 120, 870));
+      room.animateWeather(weather, motion.matches ? 0 : now / 1000, flash);
     }
     const pulse = motion.matches ? 0 : Math.sin(now * 0.0025);
     const glow = THREE.MathUtils.lerp(
@@ -399,6 +411,8 @@ export async function showWorkstation({
   let localHour = 0;
   watchWeather((current) => {
     weather = current;
+    lastStrike = -Infinity;
+    nextStrike = performance.now() + 4000 + Math.random() * 4000;
     audio.setWeather(current);
     room.update(localHour, weather);
     dirty = true;

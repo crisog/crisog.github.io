@@ -7,7 +7,7 @@ Visitors explore projects, writing and the profile inside a 3D computer.
 - REQ-PC-001. Keep an editable Blender scene. Export its case, keyboard, START key, curved glass and display to glTF. The key must move independently.
 - REQ-PC-002. Render the model with [Three.js WebGPURenderer](https://threejs.org/docs/pages/WebGPURenderer.html). Start with a dark screen and one illuminated START key.
 - REQ-PC-003. A click, tap or Enter powers the CRT on. Show the supplied portrait and allow shutdown. Keep the key usable after a resize.
-- REQ-PC-004. Always play the key and CRT cues on power on and shutdown. The “Background noise” switch controls only the background hum. Start with the hum off on each fresh visit. Fade the hum on shutdown. Silence it in a hidden tab.
+- REQ-PC-004. Always play the key and CRT cues on power on and shutdown. Start with “Background noise” off. When enabled, play the room and weather even before startup and after shutdown. Fade only the computer hum on shutdown. Silence all audio in hidden tabs and articles.
 - REQ-PC-005. Center the CRT after boot and show a desktop over the portrait. Visitors can browse projects and writing, open the profile and shut down from the desktop.
 - REQ-PC-006. Serve the computer at /. Leave the desktop title area blank. Retire the separate preview page.
 - REQ-PC-007. Keep navigation inside the CRT across projects, the writing index, About and the résumé. Preserve direct URLs, browser history, the powered scene and the sound setting during navigation. Show project details before external destinations.
@@ -24,6 +24,7 @@ Visitors explore projects, writing and the profile inside a 3D computer.
 - REQ-PC-018. Keep the case shadow on the desk and wall throughout the scan, at full reveal and on return.
 - REQ-PC-019. Use [Open-Meteo](https://open-meteo.com/en/docs) current conditions at 18.4861, −69.9312 for everyone. Let clouds, humidity and temperature shape the room lighting and wind and rain affect the reflected window and opt-in ambience. Preserve AST daylight and fall back to it when the request fails. Refresh at 15-minute intervals on visible computer pages. Keep startup independent of the weather service. Respect reduced motion and article silence.
 - REQ-PC-020. Show the current temperature only on the wall thermometer. Align the liquid with calibrated Celsius and Fahrenheit scales. Leave the column empty if the weather service is unavailable. Keep the lower-left corner clear and credit the weather source in About.
+- REQ-PC-021. Keep rain inside the reflected window. During storms, vary the timing and sound of distant thunder. Let a soft light pulse precede the rumble and skip the pulse for reduced motion. Muting, leaving for an article or clearing weather cancels pending thunder.
 
 ## Scope and acceptance
 
@@ -32,7 +33,7 @@ A fresh visit to / starts powered off. A direct content link opens silently. Art
 - [ ] Open the export in the browser. Activate START and see the portrait. Shut down and repeat.
 - [ ] Reopen the Blender file and inspect the separate meshes.
 - [ ] Check keyboard and touch input, desktop and phone framing, and the renderer backend.
-- [ ] Check key, startup and shutdown audio with the hum off and on. Confirm silent idle by default and after reload. Enter on the hum control must leave power unchanged.
+- [ ] Check key, startup and shutdown audio with the hum off and on. Confirm silent idle by default and after reload. Enter on the background control must leave power unchanged.
 - [ ] Open and close each window with the mouse, keyboard or touch. Verify centered framing after resize and shutdown from the desktop.
 - [ ] Open a project, follow an article series, return through browser history and read the résumé. Verify the same canvas throughout.
 - [ ] Check that direct links and the site navigation work if the renderer cannot load.
@@ -46,3 +47,4 @@ A fresh visit to / starts powered off. A direct content link opens silently. Art
 - [ ] Discover the service key, inspect the powered and unpowered hardware, test activity and power, return and navigate on desktop and mobile.
 - [ ] At 8 AM AST, toggle X twice. Hold each view past a clock tick and check the stripes of sunlight around the case.
 - [ ] Compare clear skies, overcast, drizzle and storms at the same hour. Check the outdoor sound switch, article silence, slow or failed weather requests and reduced motion.
+- [ ] Enable background noise before START and listen through startup and shutdown. Check rain against the wall and reflected window, storm timing, reduced motion, and silence after muting during a storm.
