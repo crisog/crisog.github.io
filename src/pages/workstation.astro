@@ -1,0 +1,115 @@
+---
+import Desktop from "@/components/Desktop.astro";
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Workstation | Cris Ortega</title>
+  </head>
+  <body>
+    <main>
+      <canvas aria-label="A vintage computer with an amber START key"></canvas>
+      <button id="power" hidden aria-label="Start computer"></button>
+      <Desktop />
+      <button id="sound" hidden aria-label="Sound" aria-pressed="true">
+        <svg width="18" height="18" viewBox="0 0 18 18" stroke="currentColor" fill="none" stroke-width="1.5" aria-hidden="true">
+          <path d="M2 7h3l4-4v12l-4-4H2z" />
+          <path class="waves" d="M12 6q2 3 0 6m2-8q4 5 0 10" />
+          <path class="mute" d="m12 7 4 4m0-4-4 4" />
+        </svg>
+        Sound
+      </button>
+      <p role="status">Loading workstation…</p>
+      <noscript><a href="/">Visit Cris Ortega’s portfolio</a></noscript>
+    </main>
+    <script>
+      import { showWorkstation } from "../workstation";
+      const canvas = document.querySelector("canvas");
+      const button = document.querySelector<HTMLButtonElement>("#power");
+      const sound = document.querySelector<HTMLButtonElement>("#sound");
+      const desktop = document.querySelector<HTMLElement>("#desktop");
+      const shutdown = document.querySelector<HTMLButtonElement>("#shutdown");
+      const status = document.querySelector<HTMLElement>("[role=status]");
+      if (canvas && button && sound && desktop && shutdown && status) {
+        showWorkstation({ canvas, button, sound, desktop, shutdown }).then(() => {
+          status.hidden = true;
+        }).catch((error) => {
+          console.error(error);
+          status.textContent = "The 3D preview couldn’t load. ";
+          const home = document.createElement("a");
+          home.href = "/";
+          home.textContent = "Visit the portfolio";
+          status.append(home);
+        });
+      }
+    </script>
+  </body>
+</html>
+
+<style>
+  body {
+    margin: 0;
+    background: #000;
+    color: #ffc47a;
+    font: 14px monospace;
+  }
+  main {
+    display: grid;
+    place-items: center;
+    height: 100dvh;
+    overflow: hidden;
+    position: relative;
+  }
+  canvas {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+  }
+  button {
+    position: absolute;
+    color: inherit;
+    background: transparent;
+    min-width: 48px;
+    min-height: 44px;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #power {
+    transform: translate(-50%, -50%);
+  }
+  #sound:not([hidden]) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    right: 16px;
+    font: 12px monospace;
+    letter-spacing: 0.05em;
+    color: #d9cec0;
+    opacity: 0.78;
+  }
+  #sound[aria-pressed="false"] {
+    color: #bdb5ad;
+  }
+  #sound[aria-pressed="true"] .mute,
+  #sound[aria-pressed="false"] .waves {
+    display: none;
+  }
+  button:focus-visible {
+    outline: 2px solid #ffb240;
+    outline-offset: 3px;
+  }
+  p, noscript {
+    position: relative;
+  }
+  a {
+    color: inherit;
+  }
+</style>
