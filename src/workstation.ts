@@ -7,6 +7,7 @@ import { watchWeather, type Weather } from "./weather";
 import { setupSound } from "./workstation-sound";
 
 const READER_ZOOM_MS = 540;
+const FOLDER_ZOOM_MS = 300;
 const BOOT_MS = 1100;
 const SHUTDOWN_MS = 480;
 const KEY_TRAVEL = 0.068;
@@ -152,11 +153,16 @@ export async function showWorkstation({
   renderer.shadowMap.enabled = true;
   const scene = new THREE.Scene();
   const compact = window.matchMedia("(max-aspect-ratio: 4/5)");
-  let orb: Awaited<ReturnType<typeof createOrb>> | undefined;
+  const roomReady = createRoom(scene);
+  let orb: ReturnType<typeof createOrb> | undefined;
   let dirty = true;
   async function addOrb() {
     try {
-      orb = await createOrb();
+      const [model, room] = await Promise.all([
+        new GLTFLoader().loadAsync("/computer/orb.glb"),
+        roomReady,
+      ]);
+      orb = createOrb(model, room.skyReflection);
       scene.add(orb.scene);
       dirty = true;
     } catch (error) {
@@ -168,7 +174,7 @@ export async function showWorkstation({
   }
   const [model, room] = await Promise.all([
     new GLTFLoader().loadAsync("/computer/computer.glb"),
-    createRoom(scene),
+    roomReady,
     compact.matches ? undefined : addOrb(),
     renderer.init(),
     portrait.decode(),
@@ -213,6 +219,8 @@ export async function showWorkstation({
   const projection = new THREE.Matrix4();
   let desktop: HTMLElement | null;
   let reader: HTMLElement | null;
+  let folderTarget = location.pathname === "/" ? 0 : 1;
+  let folderZoom = folderTarget;
   let readerZoom = machine.hasAttribute("data-from-article") ? 1 : 0;
   let on = false;
   let switching = false;
@@ -265,16 +273,24 @@ export async function showWorkstation({
     const desk = compact.matches
       ? 0.215 / camera.aspect
       : Math.max(0.231, 0.322 / camera.aspect);
-    const fit =
-      location.pathname === "/"
-        ? THREE.MathUtils.lerp(desk, full, Math.max(powerZoom, inspection))
-        : THREE.MathUtils.lerp(0.231, full, inspection);
-    const zoom = THREE.MathUtils.lerp(1, service.zoom, inspection);
+    const close = Math.min(0.231, full * 0.94);
+    const focus = THREE.MathUtils.smoothstep(folderZoom, 0, 1);
+    const fit = THREE.MathUtils.lerp(
+      desk,
+      full,
+      Math.max(powerZoom, inspection),
+    );
+    const zoom = THREE.MathUtils.lerp(
+      THREE.MathUtils.lerp(1, full / close, focus),
+      service.zoom,
+      inspection,
+    );
     const fov = THREE.MathUtils.radToDeg(2 * Math.atan(fit / zoom));
     if (camera.fov !== fov || dirty) {
       camera.fov = fov;
       camera.updateProjectionMatrix();
     }
+    return folderTarget ? close : full;
   }
 
   function placeObject(button: HTMLButtonElement, bounds: THREE.Box3) {
@@ -359,6 +375,7 @@ export async function showWorkstation({
 
   function syncPage() {
     service.reset();
+    folderTarget = location.pathname === "/" ? 0 : 1;
     desktop = document.getElementById("desktop");
     reader = document.getElementById("reader");
     document.getElementById("shutdown")?.addEventListener("click", toggle);
@@ -433,8 +450,10 @@ export async function showWorkstation({
     }
     const moving =
       stirring || service.moving || view.distanceToSquared(pointer) > 0.00001;
+    const focusing = folderZoom !== folderTarget;
     const zooming = reader ? readerZoom < 1 : readerZoom > 0;
     if (
+      !focusing &&
       !zooming &&
       !dirty &&
       !switching &&
@@ -455,7 +474,17 @@ export async function showWorkstation({
     });
     machine.toggleAttribute("data-on", on && !switching && !service.visible);
     const zoom = THREE.MathUtils.smoothstep(power, 0.13, 1);
-    setFraming(inspecting, zoom);
+    if (focusing) {
+      const step = motion.matches
+        ? 1
+        : Math.min(elapsed, 1000 / 30) / FOLDER_ZOOM_MS;
+      folderZoom = THREE.MathUtils.clamp(
+        folderZoom + (folderTarget ? step : -step),
+        0,
+        1,
+      );
+    }
+    const desktopFit = setFraming(inspecting, zoom);
     if (compact.matches) {
       camera.position.set(5.2, 6.8, 10.5);
       aim.set(0.14, 1.85, 0.35);
@@ -477,9 +506,18 @@ export async function showWorkstation({
     camera.updateMatrixWorld();
     if (on && !switching && !service.visible && desktop) {
       const distance = desktopView.z - center.z;
-      const pixelsPerUnit =
-        (canvas.clientHeight * camera.projectionMatrix.elements[5]) /
-        (2 * distance);
+      // Lay out the destination once and scale it with the lens to avoid reflow during the move.
+      const pixelsPerUnit = canvas.clientHeight / (2 * distance * desktopFit);
+      const scale = desktopFit * camera.projectionMatrix.elements[5];
+      desktop.style.transform =
+        folderZoom !== folderTarget ? `scale(${scale})` : "";
+      if (!zooming) {
+        const remaining = Math.abs(folderTarget - folderZoom);
+        const fade = THREE.MathUtils.smoothstep(remaining, 0.35, 1);
+        // Keep the menu out of view until its edges fit back inside the screen.
+        const crop = THREE.MathUtils.smoothstep(scale, 1, 1.22);
+        desktop.style.opacity = String(1 - Math.max(fade, crop));
+      }
       desktop.style.width = `${Math.min(canvas.clientWidth, size.x * pixelsPerUnit)}px`;
       desktop.style.height = `${size.y * pixelsPerUnit}px`;
     }

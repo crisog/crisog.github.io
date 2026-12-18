@@ -171,7 +171,7 @@ function createWindow(
   ).add(0.5);
   // A fixed blur level prevents grazing rays from averaging in the whole wall.
   const opening = texture(frame.map, wallUV).level(blur).g.oneMinus();
-  reflection.colorNode = texture(pane.map, paneUV)
+  const skyReflection = texture(pane.map, paneUV)
     .rgb.mul(opening)
     .mul(tint)
     .mul(0.25);
@@ -201,7 +201,15 @@ function createWindow(
     }
     map.needsUpdate = true;
   }
-  return { reflection, tint: tint.value, blur, setBlinds, drawPane };
+  reflection.colorNode = skyReflection;
+  return {
+    reflection,
+    skyReflection,
+    tint: tint.value,
+    blur,
+    setBlinds,
+    drawPane,
+  };
 }
 
 export async function createRoom(scene: THREE.Scene) {
@@ -384,6 +392,7 @@ export async function createRoom(scene: THREE.Scene) {
 
   return {
     reflection: windowLight.reflection,
+    skyReflection: windowLight.skyReflection,
     thermometer: new THREE.Box3().setFromObject(thermometer.scene),
     update,
     dust,

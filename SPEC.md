@@ -30,6 +30,7 @@ Visitors explore projects, writing and the profile inside a 3D computer.
 - REQ-PC-024. Keep the exterior intact while the first on-demand X-ray loads and prepares. Start the scan only when ready. Preserve the full sweep across slow frames, and skip it when reduced motion is enabled.
 - REQ-PC-025. Limit the X-ray orbit and allow wheel zoom for close inspection. Keep browser zoom and scrolling outside X-ray intact. Reset magnification when leaving inspection. Support reduced motion.
 - REQ-PC-026. Model a glass sphere on the desk to the right of the computer in Blender. Clicking or tapping it stirs the same liquid motion as the loader, then restores the favicon pattern. Keep it still with reduced motion. In portrait, frame START closer and defer the desk sphere until the viewport is wide enough.
+- REQ-PC-027. Ease the camera between the desktop and open windows in both directions. Keep content aligned with the CRT and allow reversal mid-zoom. Respect reduced motion and load direct links at their destination framing. Keep the separate article transition.
 
 ## Scope and acceptance
 
@@ -58,3 +59,4 @@ A fresh visit to / starts powered off. A direct content link opens silently. Art
 - [ ] Start X-ray with a cold cache. Compare the first reveal with a repeat and verify slow frames, rapid reversal, a failed download and navigation during preparation.
 - [ ] Click, tap and keyboard-activate the wall thermometer. Check its credits, links and dismissal. Inspect both zoom limits and camera extremes, then close and reopen X-ray.
 - [ ] Check the loading sphere and desk sphere in a cold desktop and phone visit. Activate the sphere twice, watch it settle and test reduced motion and direct articles.
+- [ ] Open a folder, return to the desktop, reverse the zoom while moving, then test direct URLs, browser history, reduced motion and the full-page reader.
