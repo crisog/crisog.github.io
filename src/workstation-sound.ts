@@ -1,3 +1,4 @@
+import type { Weather } from "./weather";
 import {
   defineCue,
   play,
@@ -44,28 +45,61 @@ const shutdown = defineCue({
   ],
 });
 
-const hum = defineCue({
+const drop = defineCue({
   room: 0,
+  vary: { pitch: 0.32, level: 0.35 },
   layers: [
-    noise({
-      color: "pink",
-      frequency: 390,
-      q: 0.68,
-      peak: 0.031,
-      attack: 0.9,
-      sustain: 0.8,
-      release: 0.55,
-      tremolo: { rate: 0.32, depth: 0.08 },
-    }),
-    tone({
-      frequency: 120,
-      attack: 0.86,
-      peak: 0.006,
-      sustain: 0.75,
-      release: 0.5,
-    }),
+    noise({ frequency: 2700, q: 1.7, peak: 0.072, decay: 0.027 }),
+    knock(810, { peak: 0.019, decay: 0.035 }),
   ],
 });
+
+function ambience(weather?: Weather) {
+  const { rain = 0, wind = 0, storm = false } = weather ?? {};
+  return defineCue({
+    room: 0,
+    layers: [
+      noise({
+        color: "pink",
+        frequency: 390,
+        q: 0.68,
+        peak: 0.031 + wind * 0.055,
+        attack: 0.9,
+        sustain: 0.8,
+        release: 0.55,
+        tremolo: { rate: 0.17, depth: 0.08 + wind * 0.45 },
+      }),
+      tone({
+        frequency: 120,
+        attack: 0.86,
+        peak: 0.006,
+        sustain: 0.75,
+        release: 0.5,
+      }),
+      noise({
+        color: "pink",
+        type: "bandpass",
+        frequency: 1950,
+        q: 0.56,
+        peak: rain * 0.115,
+        attack: 0.8,
+        sustain: 0.92,
+        release: 0.45,
+        pan: -0.38,
+        tremolo: { rate: 0.57, depth: 0.1 },
+      }),
+      noise({
+        color: "brown",
+        frequency: 105,
+        peak: storm ? 0.085 : 0,
+        attack: 1.2,
+        sustain: 0.8,
+        release: 0.55,
+        tremolo: { rate: 0.082, depth: 0.93 },
+      }),
+    ],
+  });
+}
 
 type SoundParams = {
   control: HTMLButtonElement;
@@ -74,13 +108,30 @@ type SoundParams = {
 
 export function setupSound({ control, isPowered }: SoundParams) {
   let background: Handle | undefined;
+  let room = ambience();
+  let rain = 0;
+  let patter: number | undefined;
+  function scheduleDrop() {
+    if (!rain) {
+      return;
+    }
+    patter = window.setTimeout(
+      () => {
+        play(drop, { pan: Math.random() - 0.7 });
+        scheduleDrop();
+      },
+      (45 + Math.random() * 155) / rain,
+    );
+  }
 
   function updateSound() {
+    clearTimeout(patter);
     control.hidden = Boolean(document.getElementById("reader"));
     const audible = !control.hidden && !document.hidden;
     setEnabled(audible);
     if (audible && isPowered() && control.ariaPressed === "true") {
-      background ??= start(hum);
+      background ??= start(room);
+      scheduleDrop();
       return;
     }
     if (isPowered()) {
@@ -107,9 +158,18 @@ export function setupSound({ control, isPowered }: SoundParams) {
   });
   document.addEventListener("visibilitychange", updateSound);
 
-  return () => {
-    play(key, { pan: 0.24 });
-    play(isPowered() ? ignition : shutdown);
-    updateSound();
+  return {
+    setWeather(weather?: Weather) {
+      background?.release();
+      background = undefined;
+      rain = weather?.rain ?? 0;
+      room = ambience(weather);
+      updateSound();
+    },
+    playPower() {
+      play(key, { pan: 0.24 });
+      play(isPowered() ? ignition : shutdown);
+      updateSound();
+    },
   };
 }
