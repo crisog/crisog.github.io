@@ -5,14 +5,17 @@ import {
   positionViewDirection,
   positionWorld,
   uniform,
+  vec3,
 } from "three/tsl";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { play } from "@anaarsonist/ruido";
 
-const SCAN_MS = 1050;
+const SCAN_MS = 1350;
 const BUS_ACTIVITY_MS = 9000;
-const SCAN_LIMIT = 3.2;
+// Sweep across the side panels gradually as the camera turns.
+const SCAN_AXIS = new THREE.Vector3(1, 0, -0.55).normalize();
+const SCAN_LIMIT = 4;
 const INSPECTION_HEIGHT = 1.82;
 
 function engrave(key: THREE.Mesh) {
@@ -45,12 +48,12 @@ function xrayMaterial() {
     .abs()
     .oneMinus()
     .pow(4.8);
-  const distance = positionWorld.x.sub(scan).abs();
+  const distance = positionWorld.dot(vec3(SCAN_AXIS)).sub(scan).abs();
   const stripe = distance.smoothstep(0, 0.035).oneMinus();
-  const glow = distance.smoothstep(0, 0.21).oneMinus();
+  const glow = distance.smoothstep(0, 0.15).oneMinus();
   glass.colorNode = color(0x98cdff)
     .mul(grazing.mul(0.57).add(0.00075))
-    .add(color(0xff890e).mul(stripe.mul(3).add(glow.mul(0.36))));
+    .add(color(0xff890e).mul(stripe.mul(3).add(glow.mul(0.25))));
   return { glass, scan };
 }
 
@@ -60,8 +63,8 @@ async function loadInterior(scene: THREE.Scene, shell: THREE.Group) {
   );
   const reveal = new THREE.ClippingGroup();
   const outer = new THREE.ClippingGroup();
-  const left = new THREE.Plane(new THREE.Vector3(-1, 0, 0));
-  const right = new THREE.Plane(new THREE.Vector3(1, 0, 0));
+  const left = new THREE.Plane(SCAN_AXIS.clone().negate());
+  const right = new THREE.Plane(SCAN_AXIS);
   reveal.clippingPlanes = [left];
   outer.clippingPlanes = [right];
   const { glass, scan } = xrayMaterial();
@@ -206,9 +209,9 @@ async function loadInterior(scene: THREE.Scene, shell: THREE.Group) {
     reveal.visible = progress > 0;
     // Clip the case only in the camera pass so it keeps casting a full shadow.
     outer.enabled = progress > 0;
-    const x = THREE.MathUtils.lerp(-SCAN_LIMIT, SCAN_LIMIT, progress);
-    left.constant = scan.value = x;
-    right.constant = -x;
+    const offset = THREE.MathUtils.lerp(-SCAN_LIMIT, SCAN_LIMIT, progress);
+    left.constant = scan.value = offset;
+    right.constant = -offset;
     top.intensity = 6 * progress;
     cool.intensity = 6 * progress;
     coil.intensity = (1 + power * 2.2) * progress;
