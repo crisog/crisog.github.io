@@ -95,10 +95,19 @@ function createWindow(
   const mask = frame.ctx;
   mask.scale(mask.canvas.width / width, mask.canvas.height / height);
   mask.translate(width / 2, height - WINDOW_CENTER.y);
-  sideWall.material = sideWall.material.clone();
-  sideWall.material.alphaMap = frame.map;
-  sideWall.material.alphaTest = 0.5;
-  sideWall.castShadow = true;
+  // Keep the opening outside the camera-facing wall, including in wide inspection views.
+  const shutters = new THREE.Mesh(
+    sideWall.geometry,
+    new THREE.MeshBasicMaterial({
+      alphaMap: frame.map,
+      alphaTest: 0.5,
+      side: THREE.BackSide,
+      shadowSide: THREE.BackSide,
+    }),
+  );
+  shutters.position.z = -0.015;
+  shutters.castShadow = true;
+  sideWall.add(shutters);
 
   // White blocks the sunlight. The CRT sees sky through the same openings.
   let lastTilt = -1;
@@ -132,13 +141,7 @@ function createWindow(
   }
 
   const pane = canvasMap(384, 168);
-  const glazing = new THREE.Mesh(
-    new THREE.PlaneGeometry(WINDOW_WIDTH, WINDOW_HEIGHT),
-    new THREE.MeshBasicMaterial({ map: pane.map }),
-  );
-  glazing.position.set(0, WINDOW_CENTER.y - sideWall.position.y, -0.015);
-  sideWall.add(glazing);
-  const tint = uniform(glazing.material.color);
+  const tint = uniform(new THREE.Color());
   const sky = pane.ctx.createLinearGradient(0, 0, 0, pane.canvas.height);
   sky.addColorStop(0, "#ffffff");
   sky.addColorStop(1, "#626d7a");
@@ -379,5 +382,11 @@ export async function createRoom(scene: THREE.Scene) {
     }
   }
 
-  return { reflection: windowLight.reflection, update, dust, animateWeather };
+  return {
+    reflection: windowLight.reflection,
+    thermometer: new THREE.Box3().setFromObject(thermometer.scene),
+    update,
+    dust,
+    animateWeather,
+  };
 }

@@ -183,6 +183,17 @@ export async function showWorkstation({
   const pointer = new THREE.Vector2();
   const view = new THREE.Vector2();
   const projected = new THREE.Vector3();
+  const thermometer = machine.querySelector<HTMLButtonElement>("#thermometer")!;
+  const credit = machine.querySelector<HTMLElement>("#weather-credit")!;
+  let creditTimer: number | undefined;
+  credit.addEventListener("toggle", () => {
+    clearTimeout(creditTimer);
+    if (credit.matches(":popover-open")) {
+      creditTimer = window.setTimeout(() => credit.hidePopover(), 3000);
+    }
+  });
+  const dial = new THREE.Box3();
+  const projection = new THREE.Matrix4();
   let desktop: HTMLElement | null;
   let reader: HTMLElement | null;
   let readerZoom = machine.hasAttribute("data-from-article") ? 1 : 0;
@@ -199,6 +210,7 @@ export async function showWorkstation({
     renderer,
     camera,
     model: model.scene,
+    machine,
     key: serviceKey,
     button: serviceButton,
     motion,
@@ -221,11 +233,41 @@ export async function showWorkstation({
       location.pathname === "/"
         ? full
         : THREE.MathUtils.lerp(0.231, full, inspection);
-    const fov = THREE.MathUtils.radToDeg(2 * Math.atan(fit));
+    const zoom = THREE.MathUtils.lerp(1, service.zoom, inspection);
+    const fov = THREE.MathUtils.radToDeg(2 * Math.atan(fit / zoom));
     if (camera.fov !== fov || dirty) {
       camera.fov = fov;
       camera.updateProjectionMatrix();
     }
+  }
+
+  function positionThermometer() {
+    const hidden =
+      on || switching || service.visible || Boolean(reader) || readerZoom > 0;
+    if (thermometer.hidden !== hidden) {
+      thermometer.hidden = hidden;
+      if (hidden && credit.matches(":popover-open")) {
+        credit.hidePopover();
+      }
+    }
+    if (hidden) {
+      return;
+    }
+    projection.multiplyMatrices(
+      camera.projectionMatrix,
+      camera.matrixWorldInverse,
+    );
+    dial.copy(room.thermometer).applyMatrix4(projection);
+    const left = ((1 + dial.min.x) * canvas.clientWidth) / 2;
+    const bottom = ((1 - dial.min.y) * canvas.clientHeight) / 2;
+    const width = ((dial.max.x - dial.min.x) * canvas.clientWidth) / 2;
+    const height = ((dial.max.y - dial.min.y) * canvas.clientHeight) / 2;
+    thermometer.style.left = `${left + width / 2}px`;
+    thermometer.style.top = `${bottom - height / 2}px`;
+    thermometer.style.width = `${width}px`;
+    thermometer.style.height = `${height}px`;
+    credit.style.setProperty("--dial-x", `${left}px`);
+    credit.style.setProperty("--dial-bottom", `${bottom + 8}px`);
   }
 
   function positionKey(key: THREE.Mesh, button: HTMLButtonElement) {
@@ -389,6 +431,7 @@ export async function showWorkstation({
       desktop.style.width = `${Math.min(canvas.clientWidth, size.x * pixelsPerUnit)}px`;
       desktop.style.height = `${size.y * pixelsPerUnit}px`;
     }
+    positionThermometer();
     positionKey(key, button);
     positionKey(serviceKey, serviceButton);
     if (room.dust.visible && !motion.matches && !on) {
@@ -452,7 +495,9 @@ export async function showWorkstation({
       !on &&
       !service.visible &&
       !motion.matches &&
-      event.pointerType === "mouse"
+      event.pointerType === "mouse" &&
+      event.target !== thermometer &&
+      !credit.matches(":popover-open")
     ) {
       pointer.set(
         (event.clientX / innerWidth) * 2 - 1,
