@@ -141,8 +141,25 @@ const { title = SITE_TITLE, description = SITE_DESCRIPTION, section, back, readi
   #service {
     min-width: 34px;
   }
-  #service[aria-busy="true"] {
+  #service[aria-busy="true"],
+  #machine:has(#service[data-preparing]) canvas {
     cursor: progress;
+  }
+  #service[data-preparing]::after {
+    content: "";
+    position: absolute;
+    inset: 19%;
+    border-radius: 4px;
+    background: #ffb14138;
+    box-shadow: 0 0 12px #ff9e3270;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    #service[data-preparing]::after {
+      animation: preparing 650ms ease-in-out infinite alternate;
+    }
+    @keyframes preparing {
+      to { opacity: 0.25; }
+    }
   }
   #sound:not([hidden]) {
     display: flex;

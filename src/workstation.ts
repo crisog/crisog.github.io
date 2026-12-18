@@ -196,6 +196,8 @@ export async function showWorkstation({
   const serviceKey = getPart(model.scene, "Function_4");
   const service = setupService({
     scene,
+    renderer,
+    camera,
     model: model.scene,
     key: serviceKey,
     button: serviceButton,
@@ -330,7 +332,12 @@ export async function showWorkstation({
   }
 
   function frame(now: number) {
-    const elapsed = Math.min(now - previous, 100);
+    // Drawing the new materials now would force synchronous shader compilation.
+    if (service.compiling) {
+      previous = now;
+      return;
+    }
+    const elapsed = THREE.MathUtils.clamp(now - previous, 0, 100);
     const raining = !reader && Boolean(weather?.rain);
     if (weather?.storm && !reader && !document.hidden && now >= nextStrike) {
       lastStrike = now;

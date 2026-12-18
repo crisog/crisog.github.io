@@ -27,6 +27,7 @@ Visitors explore projects, writing and the profile inside a 3D computer.
 - REQ-PC-021. Keep rain on the exterior window, visible directly or in its reflection. During storms, vary the timing and sound of distant thunder. Let a soft light pulse precede the rumble and skip the pulse for reduced motion. Muting, leaving for an article or clearing weather cancels pending thunder.
 - REQ-PC-022. Show an amber miniature computer during initial load with no extra network dependency or minimum delay. Keep it still for reduced motion. A direct article skips the scene. Preload the computer on scene pages and defer homepage fonts until needed.
 - REQ-PC-023. The left wall window and its blinds cast the sunlight pattern. Use the camera and curved glass to reflect that same opening, including rain and storm light. Moving the camera changes which part is visible. Keep the window consistent in X-ray mode.
+- REQ-PC-024. Keep the exterior intact while the first on-demand X-ray loads and prepares. Start the scan only when ready. Preserve the full sweep across slow frames, and skip it when reduced motion is enabled.
 
 ## Scope and acceptance
 
@@ -52,3 +53,4 @@ A fresh visit to / starts powered off. A direct content link opens silently. Art
 - [ ] Enable background noise before START and listen through startup and shutdown. Check rain against the wall and reflected window, storm timing, reduced motion, and silence after muting during a storm.
 - [ ] On a throttled phone viewport, check the first paint and time to START. Verify the fallback desktop after a failed model request.
 - [ ] At 5:30 PM AST, move the pointer across the scene. Check the reflection against the curved glass, the projected slats and the side view in X-ray. Repeat with clouds and rain.
+- [ ] Start X-ray with a cold cache. Compare the first reveal with a repeat and verify slow frames, rapid reversal, a failed download and navigation during preparation.
