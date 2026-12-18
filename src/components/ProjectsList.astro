@@ -1,139 +1,36 @@
 ---
-interface Project {
-  name: string;
-  url: string;
-  description: string;
-  number: string;
-  primaryIcon?: "railway" | "globe";
-  secondaryUrl?: string;
-  secondaryLabel?: string;
-}
-
-interface Props {
-  limit?: number;
-}
-
-const { limit } = Astro.props;
-
-const projects: Project[] = [
-  {
-    number: "01",
-    name: "daml.run",
-    url: "https://daml.run",
-    primaryIcon: "globe",
-    secondaryUrl: "https://github.com/crisog/daml",
-    secondaryLabel: "GitHub",
-    description: "Interactive playground to write Daml smart contracts in the browser and deploy them to a live Canton sandbox",
-  },
-  {
-    number: "02",
-    name: "FFmpeg REST API",
-    url: "https://railway.com/deploy/ffmpeg-rest-api?referralCode=crisog",
-    secondaryUrl: "https://github.com/crisog/ffmpeg-rest",
-    secondaryLabel: "GitHub",
-    description: "REST API wrapping FFmpeg for media processing with Node.js, Hono, and BullMQ for async job processing",
-  },
-  {
-    number: "03",
-    name: "Open Seer",
-    url: "https://github.com/crisog/openseer",
-    description: "Self-hosted, horizontally scalable HTTP monitoring with a modern web interface",
-  },
-  {
-    number: "04",
-    name: "pgcollector-ingest",
-    url: "https://github.com/crisog/pgcollector-ingest",
-    description: "Ingest pganalyze PostgreSQL snapshots and expose them as Prometheus metrics",
-  },
-  {
-    number: "05",
-    name: "Railway SDK",
-    url: "https://github.com/crisog/railway-sdk",
-    description: "Lightweight TypeScript SDK for Railway.com",
-  },
-  {
-    number: "06",
-    name: "Railway MCP Server",
-    url: "https://github.com/crisog/railway-mcp-server",
-    description: "Unofficial Model Context Protocol server exposing Railway resources and automation tools to MCP clients",
-  },
-  {
-    number: "07",
-    name: "PostgreSQL + PITR",
-    url: "https://railway.com/deploy/postgresql-barman--1?referralCode=9m68fX&utm_medium=integration&utm_source=template&utm_campaign=generic",
-    secondaryUrl: "https://github.com/crisog/barman-pg-docker",
-    secondaryLabel: "GitHub",
-    description: "Railway template that deploys PostgreSQL with Point-In-Time Recovery using Barman",
-  },
-  {
-    number: "08",
-    name: "Postgres Migrator",
-    url: "https://railway.com/deploy/postgres-migrator?referralCode=crisog",
-    secondaryUrl: "https://github.com/crisog/postgres-migrator",
-    secondaryLabel: "GitHub",
-    description: "Migrate PostgreSQL databases using native pg_dump and pg_restore, with parallel restore and post-migration validation",
-  },
-  {
-    number: "09",
-    name: "Buzz by Block",
-    url: "https://railway.com/deploy/buzz-by-block",
-    primaryIcon: "railway",
-    description: "Railway template that deploys Buzz, a self-hosted team communication platform built on Nostr with channels, threads, DMs, and AI agents",
-  },
-];
-
-const displayedProjects = limit ? projects.slice(0, limit) : projects;
+import { projects } from "@/projects";
 ---
 
-<div class="grid md:grid-cols-3 gap-6 pt-8">
-  {
-    displayedProjects.map((project) => (
-      <div class="border border-white/20 p-6 flex flex-col gap-3 hover:border-white/60 transition-colors backdrop-blur-sm">
-        <div class="text-xs opacity-60 tracking-widest">{project.number}</div>
-        <h3 class="text-lg tracking-wide">{project.name}</h3>
-        <p class="text-xs opacity-70 leading-relaxed">
-          {project.description}
-        </p>
-        <div class="mt-auto pt-2 flex gap-3 items-center">
-          {project.secondaryUrl ? (
-            <>
-              <a
-                href={project.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                class="text-sm hover:opacity-60 transition-opacity"
-              >
-                {project.primaryIcon === "globe" ? (
-                  <i class="fas fa-globe opacity-60" />
-                ) : (
-                  <img src="/railway-logo-light.svg" alt="Railway" class="h-4 w-4 opacity-60 inline-block" />
-                )}
-              </a>
-              <a
-                href={project.secondaryUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                class="text-sm hover:opacity-60 transition-opacity"
-              >
-                <i class="fab fa-github opacity-60" />
-              </a>
-            </>
-          ) : (
-            <a
-              href={project.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              class="text-sm hover:opacity-60 transition-opacity"
-            >
-              {project.primaryIcon === "railway" ? (
-                <img src="/railway-logo-light.svg" alt="Railway" class="h-4 w-4 opacity-60 inline-block" />
-              ) : (
-                <i class="fab fa-github opacity-60" />
-              )}
-            </a>
-          )}
-        </div>
-      </div>
-    ))
+{projects.map((project) => (
+  <details name="project">
+    <summary>{project.name}</summary>
+    <p>{project.description}</p>
+    <a href={project.url} target="_blank" rel="noopener noreferrer">
+      {project.destination} ↗
+    </a>
+    {project.source && (
+      <a href={project.source} target="_blank" rel="noopener noreferrer">
+        GitHub ↗
+      </a>
+    )}
+  </details>
+))}
+
+<style>
+  details {
+    border-bottom: 1px solid #ffc05c36;
   }
-</div>
+  summary {
+    padding: 0.45em;
+    cursor: pointer;
+  }
+  summary:hover, summary:focus-visible, details[open] summary {
+    color: var(--ink);
+    background: var(--amber);
+  }
+  a {
+    display: inline-block;
+    margin: 0 1em 0.7em 0;
+  }
+</style>

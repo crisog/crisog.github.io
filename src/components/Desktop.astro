@@ -1,0 +1,251 @@
+---
+interface Props {
+  section?: string;
+  back?: { label: string; href: string };
+}
+
+const { section, back } = Astro.props;
+const apps = [
+  { label: "Projects", href: "/projects/" },
+  { label: "Writing", href: "/blog/" },
+  { label: "About", href: "/about/" },
+];
+---
+
+<section id="desktop" aria-label="Desktop">
+  {section ? (
+    <div class="window">
+      <header>
+        {back && <a href={back.href} aria-label={`Back to ${back.label}`} title={`Back to ${back.label}`}>←</a>}
+        <strong>{section}</strong>
+        <a href="/" aria-label={`Close ${section}`} title="Desktop">×</a>
+      </header>
+      <div class="contents" tabindex="0" aria-label={section} role="region">
+        <slot />
+      </div>
+    </div>
+  ) : (
+    <>
+      <header class="menu">
+        <time title="Atlantic Standard Time (UTC−4)"></time>
+        <button id="shutdown" aria-label="Shut down computer" title="Shut down">
+          <svg viewBox="0 0 16 16" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
+            <path d="M8 1v7M4 4a6 6 0 1 0 8 0" />
+          </svg>
+        </button>
+      </header>
+      <nav aria-label="Applications">
+        {apps.map((app) => (
+          <a href={app.href}>
+            <svg viewBox="0 0 24 20" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true">
+              {app.label === "Projects" && (
+                <path d="M1 2h9v1h2v2h10v2H4v1H2v7H1zM4 8h19v3h-1v3h-1v3H1v-1h2v-4h1z" />
+              )}
+              {app.label === "Writing" && (
+                <path fill-rule="evenodd" d="M5 1h10v1h1v1h1v1h1v1h1v14H5zM14 2v5h4V6h-1V5h-1V4h-1V2zM8 5h4v1H8zM8 9h8v1H8zM8 12h8v1H8zM8 15h6v1H8z" />
+              )}
+              {app.label === "About" && (
+                <path fill-rule="evenodd" d="M1 3h22v14H1zM6 5h3v1h1v3H9v1H6V9H5V6h1zM5 11h5v1h2v3H3v-3h2zM14 7h6v1h-6zM14 10h5v1h-5zM14 13h4v1h-4z" />
+              )}
+            </svg>
+            <span>{app.label}</span>
+          </a>
+        ))}
+      </nav>
+    </>
+  )}
+</section>
+
+<script>
+  import { startClock } from "@/daylight";
+  import { showWorkstation } from "@/workstation";
+  const machine = document.querySelector<HTMLElement>("#machine");
+  const canvas = document.querySelector("canvas");
+  const button = document.querySelector<HTMLButtonElement>("#power");
+  const sound = document.querySelector<HTMLButtonElement>("#sound");
+  const status = document.querySelector<HTMLElement>("[role=status]");
+  if (machine && canvas && button && sound && status) {
+    showWorkstation({ machine, canvas, button, sound }).catch((error) => {
+      console.error(error);
+      machine.hidden = true;
+      startClock();
+    }).finally(() => {
+      status.hidden = true;
+    });
+  }
+</script>
+
+<style>
+  #desktop {
+    --amber: #ffc05c;
+    --ink: #210e02;
+    position: absolute;
+    width: min(96vw, 112dvh);
+    height: min(85vw, 95dvh);
+    container-type: inline-size;
+    color: var(--amber);
+    background: #160900 url("/computer/portrait.png") center / contain no-repeat;
+    background-blend-mode: luminosity;
+    font: 700 1rem "JetBrains Mono", monospace;
+    text-shadow: 0 0 0.45em #f90a;
+  }
+  :global(#machine[data-on]) + #desktop {
+    background: none;
+  }
+  :global(#machine:not([data-on])) + #desktop #shutdown {
+    display: none;
+  }
+  #desktop::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(transparent 0 3px, #2713001a 3px 4px);
+    pointer-events: none;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 2cqw;
+    background: var(--amber);
+    color: var(--ink);
+    text-shadow: none;
+    min-height: max(32px, 5.4cqw);
+    font-size: max(13px, 2.35cqw);
+    box-shadow: 0 0 1.2cqw #ff800060;
+  }
+  .menu {
+    position: absolute;
+    top: 6.7%;
+    left: 9%;
+    right: 9%;
+  }
+  header strong {
+    flex: 1;
+    padding-left: 1.6cqw;
+  }
+  button, a {
+    font: inherit;
+    color: inherit;
+    background: none;
+    cursor: pointer;
+    padding: 0;
+    border: 0;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    text-decoration: none;
+  }
+  header button, header a {
+    width: max(36px, 6cqw);
+    align-self: stretch;
+    display: grid;
+    place-items: center;
+    border-left: 2px solid var(--ink);
+    font-size: max(21px, 3.4cqw);
+    line-height: 1;
+  }
+  header a:first-child {
+    border: none;
+    border-right: 2px solid var(--ink);
+  }
+  header svg {
+    width: max(15px, 2.6cqw);
+  }
+  header :is(button,a):is(:hover,:focus-visible) {
+    background: var(--ink);
+    color: var(--amber);
+  }
+  nav {
+    position: absolute;
+    left: 8%;
+    top: 23%;
+    height: 64%;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    font-size: max(12px, 2.2cqw);
+  }
+  nav a {
+    display: grid;
+    justify-items: center;
+    gap: 0.6cqw;
+    text-shadow: inherit;
+    min-height: 44px;
+    align-content: center;
+  }
+  nav svg {
+    width: max(28px, 8.2cqw);
+    filter: drop-shadow(0 0 0.55cqw #ff8c0066);
+  }
+  nav span {
+    padding: 0 0.5em;
+    background: #1d0900dc;
+  }
+  nav a:is(:hover, :focus-visible) span {
+    color: var(--ink);
+    background: var(--amber);
+    text-shadow: none;
+  }
+  .window {
+    position: absolute;
+    inset: 7% 8%;
+    display: flex;
+    flex-direction: column;
+    border: 2px solid;
+    background: #160900;
+    text-shadow: none;
+    box-shadow: 0 0 2cqw #ff9d0044;
+  }
+  @media (max-aspect-ratio: 1/1) {
+    .window {
+      inset: 6% 4%;
+    }
+    .window .contents {
+      font-size: 15px;
+    }
+  }
+  .contents {
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-color: var(--amber) var(--ink);
+    scrollbar-width: thin;
+    padding: 1.5cqw 2.4cqw;
+    font-size: clamp(14px, 2.15cqw, 21px);
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+  }
+  .contents:focus-visible {
+    outline: 1px dashed;
+    outline-offset: -3px;
+  }
+  .contents :global(a) {
+    color: var(--amber);
+    text-underline-offset: 0.2em;
+  }
+  .contents :global(a:is(:hover, :focus-visible)) {
+    background: var(--amber);
+    color: var(--ink);
+  }
+  .contents :global(.row) {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1em;
+    padding: 0.55em 0.35em;
+    text-decoration: none;
+    border-bottom: 1px solid #ffc05c36;
+  }
+  .contents :global(.row)::after {
+    content: "→";
+  }
+  .contents :global(p) {
+    margin: 0.65em 0;
+    font-weight: 400;
+    color: #ffda9f;
+  }
+  .contents :global(h1) {
+    font-size: 1.28em;
+    line-height: 1.3;
+    margin: 0.5em 0;
+  }
+</style>
