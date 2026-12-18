@@ -1,53 +1,24 @@
+---
+import poster from "../assets/ink.webp?inline";
+
+const { reading } = Astro.props;
+---
+
 <div role="status" aria-label="Preparing the computer">
-  <svg viewBox="0 0 100 88" width="160" height="141" aria-hidden="true">
-    <defs>
-      <pattern id="crt-lines" width="1" height="3" patternUnits="userSpaceOnUse">
-        <rect width="1" height="1" fill="#ffb44c" opacity=".12" />
-      </pattern>
-      <pattern id="keys" width="6" height="4" patternUnits="userSpaceOnUse">
-        <rect width="4" height="2" fill="currentColor" />
-      </pattern>
-    </defs>
-    <g stroke="currentColor" fill="#160f06" stroke-width="1.5" stroke-linejoin="round">
-      <path d="M19 56V10q0-5 5-5h52q5 0 5 5v46z" />
-      <rect x="24" y="10" width="52" height="39" rx="6" fill="url(#crt-lines)" />
-      <path d="M19 56h62l8 15v5H11v-5zM11 71h78" />
-    </g>
-    <path fill="url(#keys)" d="M18 60h52v6H18zM18 68h16v2H18zm42 0h10v2H60z" />
-    <path fill="currentColor" d="M36 68h22v2H36zm40-8h5v2h-5zM28 52h13v1H28z" />
-    <path class="lamp" fill="#ffe2a0" d="M73 65h8v3h-8zM70 52h3v1h-3z" />
-    <g fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.7">
-      <path id="signal" d="M28 30h10l3-4 4 8 5-16 5 23 4-14 3 3h10" stroke="currentColor" />
-      <use href="#signal" class="sweep" color="#ffce79" />
-    </g>
-  </svg>
+  <video id="ink" aria-hidden="true" width="144" height="144" poster={poster}
+    muted playsinline loop autoplay={!reading} preload="none">
+    <source src="/computer/ink.mp4" type="video/mp4" media="(prefers-reduced-motion: no-preference)" />
+  </video>
 </div>
 
 <style>
   [role="status"] {
     position: relative;
-    color: #c47a32;
-    filter: drop-shadow(0 0 6px #ff850034);
     pointer-events: none;
   }
-  svg {
+  video {
     display: block;
-  }
-  .lamp, .sweep {
-    filter: drop-shadow(0 0 2px #ff9400);
-  }
-  .sweep {
-    stroke-dasharray: 26 102;
-    animation: trace 1.55s linear infinite;
-  }
-  @keyframes trace {
-    from { stroke-dashoffset: 26; }
-    to { stroke-dashoffset: -102; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .sweep {
-      animation: none;
-      stroke-dasharray: none;
-    }
+    border-radius: 50%;
+    box-shadow: 0 0 36px #ffffff0c, 0 0 90px #ffffff06;
   }
 </style>

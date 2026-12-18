@@ -11,12 +11,13 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { play } from "@anaarsonist/ruido";
 
-const SCAN_MS = 1350;
+const SCAN_SECONDS = 1.35;
 const BUS_ACTIVITY_MS = 9000;
 // Sweep across the side panels gradually as the camera turns.
 const SCAN_AXIS = new THREE.Vector3(1, 0, -0.55).normalize();
 const SCAN_LIMIT = 4;
 const INSPECTION_HEIGHT = 1.82;
+const MAX_ZOOM = 2.6;
 
 function engrave(key: THREE.Mesh) {
   const paint = new THREE.MeshBasicMaterial({ color: 0x725536 });
@@ -135,7 +136,7 @@ async function loadInterior(scene: THREE.Scene, shell: THREE.Group) {
       part.material = traces;
     } else if (part.name === "Heater") {
       const heater = new THREE.MeshBasicNodeMaterial();
-      heater.colorNode = color(0xff6414).mul(heat.mul(3).add(0.09));
+      heater.colorNode = color(0xff6414).mul(heat.mul(3).add(0.01));
       part.material = heater;
     } else {
       material.emissive.copy(material.color).multiplyScalar(0.067);
@@ -167,6 +168,22 @@ async function loadInterior(scene: THREE.Scene, shell: THREE.Group) {
     ) {
       continue;
     }
+    if (
+      part.name === "Display" &&
+      part.material instanceof THREE.MeshBasicMaterial
+    ) {
+      // Reuse the boot and shutdown texture so the phosphor stays in sync with the CRT.
+      const phosphor = new THREE.MeshBasicMaterial({
+        map: part.material.map,
+        transparent: true,
+        opacity: 0.14,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const screen = new THREE.Mesh(part.geometry, phosphor);
+      screen.applyMatrix4(part.matrix);
+      reveal.add(screen);
+    }
     const skin = part.geometry
       .clone()
       .deleteAttribute("uv")
@@ -191,11 +208,12 @@ async function loadInterior(scene: THREE.Scene, shell: THREE.Group) {
   cool.position.set(2.87, 3.88, 0.22);
   const top = new THREE.PointLight(0xb7daff, 0, 4.7);
   top.position.set(-1.25, 3, 1.6);
-  const coil = new THREE.PointLight(0xff8329, 0, 2.5);
-  coil.position.set(0.17, 2.8, -1.99);
-  reveal.visible = false;
-  outer.enabled = false;
-  scene.add(outer, reveal, cool, top, coil, side);
+  const heaterLight = new THREE.PointLight(0xff7028, 0, 1.25);
+  heaterLight.position.set(0.1, 2.78, -2);
+  // Compile with both clipping planes active, but the cut still outside the case.
+  left.constant = -SCAN_LIMIT;
+  right.constant = SCAN_LIMIT;
+  scene.add(outer, reveal, cool, top, heaterLight, side);
   outer.add(shell);
   reveal.add(interior);
 
@@ -214,7 +232,7 @@ async function loadInterior(scene: THREE.Scene, shell: THREE.Group) {
     right.constant = -offset;
     top.intensity = 6 * progress;
     cool.intensity = 6 * progress;
-    coil.intensity = (1 + power * 2.2) * progress;
+    heaterLight.intensity = power * 0.65 * progress;
     side.intensity = progress * 4;
     heat.value = power;
     charge.value = power * (activity ? 2.3 : 1);
@@ -225,7 +243,10 @@ async function loadInterior(scene: THREE.Scene, shell: THREE.Group) {
 
 type ServiceParams = {
   scene: THREE.Scene;
+  renderer: THREE.WebGPURenderer;
+  camera: THREE.PerspectiveCamera;
   model: THREE.Group;
+  machine: HTMLElement;
   key: THREE.Mesh;
   button: HTMLButtonElement;
   motion: MediaQueryList;
@@ -234,7 +255,10 @@ type ServiceParams = {
 
 export function setupService({
   scene,
+  renderer,
+  camera,
   model,
+  machine,
   key,
   button,
   motion,
@@ -245,8 +269,10 @@ export function setupService({
   let render: Awaited<ReturnType<typeof loadInterior>> | undefined;
   let active = false;
   let loading = false;
+  let prepared = false;
   let phase = 0;
-  let scanStart = 0;
+  let zoom = 1;
+  let targetZoom = 1;
   let power = 0;
   let busyUntil = 0;
   const pointer = new THREE.Vector2();
@@ -258,22 +284,30 @@ export function setupService({
       return;
     }
     button.ariaBusy = "true";
-    loading = !render;
     play("toggle", { pitch: -6, volume: 0.7 });
-    try {
-      render ??= await loadInterior(scene, model);
-    } catch (error) {
-      console.error("Cannot open the computer", error);
-      button.removeAttribute("aria-busy");
-      return;
-    } finally {
-      loading = false;
+    if (!prepared) {
+      loading = true;
+      button.toggleAttribute("data-preparing", true);
+      try {
+        render ??= await loadInterior(scene, model);
+        await renderer.compileAsync(scene, camera);
+        // Some drivers defer work until the first draw. Keep the case opaque for it.
+        renderer.render(scene, camera);
+        await new Promise(requestAnimationFrame);
+        prepared = true;
+      } catch (error) {
+        console.error("Cannot open the computer", error);
+        button.removeAttribute("aria-busy");
+        return;
+      } finally {
+        loading = false;
+        button.removeAttribute("data-preparing");
+      }
     }
     if (!button.ariaBusy) {
       return;
     }
     active = !active;
-    scanStart = performance.now() - (active ? phase : 1 - phase) * SCAN_MS;
     button.ariaPressed = String(active);
     glyph.color.set(active ? 0xc6edff : 0x725536);
     refresh();
@@ -320,6 +354,28 @@ export function setupService({
     },
     true,
   );
+  machine.addEventListener(
+    "wheel",
+    (event) => {
+      if (!active || event.ctrlKey || event.metaKey || !event.deltaY) {
+        return;
+      }
+      event.preventDefault();
+      const unit =
+        event.deltaMode === WheelEvent.DOM_DELTA_LINE
+          ? 16
+          : event.deltaMode === WheelEvent.DOM_DELTA_PAGE
+            ? innerHeight
+            : 1;
+      targetZoom = THREE.MathUtils.clamp(
+        targetZoom * Math.exp(-event.deltaY * unit * 0.002),
+        1,
+        MAX_ZOOM,
+      );
+      refresh();
+    },
+    { passive: false },
+  );
   window.addEventListener("pointermove", (event) => {
     if (!active || motion.matches) {
       return;
@@ -337,6 +393,7 @@ export function setupService({
   function reset() {
     active = false;
     phase = 0;
+    zoom = targetZoom = 1;
     button.ariaPressed = "false";
     button.removeAttribute("aria-busy");
     glyph.color.set(0x725536);
@@ -346,7 +403,7 @@ export function setupService({
   }
   type Frame = { now: number; dt: number; powered: boolean };
   function update({ now, dt, powered }: Frame) {
-    if (!render) {
+    if (!render || !prepared) {
       return 0;
     }
     const activity = now < busyUntil;
@@ -357,10 +414,16 @@ export function setupService({
       ? Number(powered)
       : damp(power, Number(powered), powered ? 3 : 1.8, dt);
     if (phase !== target) {
-      const elapsed = motion.matches
-        ? 1
-        : THREE.MathUtils.clamp((now - scanStart) / SCAN_MS, 0, 1);
-      phase = active ? elapsed : 1 - elapsed;
+      // A slow draw should stretch the sweep, never skip the frames it missed.
+      const step = motion.matches ? 1 : dt / SCAN_SECONDS;
+      phase = active ? Math.min(1, phase + step) : Math.max(0, phase - step);
+    }
+    if (!active && phase === 0) {
+      zoom = targetZoom = 1;
+    }
+    zoom = motion.matches ? targetZoom : damp(zoom, targetZoom, 12, dt);
+    if (Math.abs(zoom - targetZoom) < 0.001) {
+      zoom = targetZoom;
     }
     look.lerp(pointer, 1 - Math.exp(-dt * 6));
     const progress = smoothstep(phase, 0, 1);
@@ -377,8 +440,8 @@ export function setupService({
 
   function inspect(camera: THREE.PerspectiveCamera, aim: THREE.Vector3) {
     const amount = THREE.MathUtils.smoothstep(phase, 0, 1);
-    const angle = 0.9 + look.x * 0.67;
-    const elevation = 0.54 + look.y * 0.28;
+    const angle = 0.62 + look.x * 0.34;
+    const elevation = 0.54 + look.y * 0.2;
     const radius = 17.8 + Math.max(0, look.y) * 1.3;
     position.set(
       Math.sin(angle) * Math.cos(elevation) * radius,
@@ -386,12 +449,28 @@ export function setupService({
       Math.cos(angle) * Math.cos(elevation) * radius,
     );
     camera.position.lerp(position, amount);
-    aim.lerp(position.set(0, INSPECTION_HEIGHT, 0), amount);
+    // Shift the close-up along the camera's right axis so the pointer can reach either side.
+    const travel = 1 - 1 / zoom;
+    const pan = look.x * 3.4 * travel;
+    aim.lerp(
+      position.set(
+        Math.cos(angle) * pan,
+        INSPECTION_HEIGHT + look.y * 3.5 * travel,
+        -Math.sin(angle) * pan,
+      ),
+      amount,
+    );
   }
   return {
     update,
     inspect,
     reset,
+    get zoom() {
+      return zoom;
+    },
+    get compiling() {
+      return loading && render !== undefined;
+    },
     get visible() {
       return active || phase > 0;
     },
@@ -400,7 +479,9 @@ export function setupService({
         phase !== Number(active) ||
         (active &&
           !motion.matches &&
-          (power > 0.001 || look.distanceToSquared(pointer) > 0.00001))
+          (zoom !== targetZoom ||
+            power > 0.001 ||
+            look.distanceToSquared(pointer) > 0.00001))
       );
     },
   };

@@ -1,6 +1,7 @@
 import * as THREE from "three/webgpu";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { createRoom, startClock } from "./daylight";
+import { createOrb } from "./orb";
 import { setupService } from "./service";
 import { watchWeather, type Weather } from "./weather";
 import { setupSound } from "./workstation-sound";
@@ -150,9 +151,25 @@ export async function showWorkstation({
   portrait.src = "/computer/portrait.png";
   renderer.shadowMap.enabled = true;
   const scene = new THREE.Scene();
+  const compact = window.matchMedia("(max-aspect-ratio: 4/5)");
+  let orb: Awaited<ReturnType<typeof createOrb>> | undefined;
+  let dirty = true;
+  async function addOrb() {
+    try {
+      orb = await createOrb();
+      scene.add(orb.scene);
+      dirty = true;
+    } catch (error) {
+      console.error("Cannot load the desk sphere", error);
+    }
+  }
+  if (compact.matches) {
+    compact.addEventListener("change", addOrb, { once: true });
+  }
   const [model, room] = await Promise.all([
     new GLTFLoader().loadAsync("/computer/computer.glb"),
     createRoom(scene),
+    compact.matches ? undefined : addOrb(),
     renderer.init(),
     portrait.decode(),
   ]);
@@ -183,6 +200,17 @@ export async function showWorkstation({
   const pointer = new THREE.Vector2();
   const view = new THREE.Vector2();
   const projected = new THREE.Vector3();
+  const thermometer = machine.querySelector<HTMLButtonElement>("#thermometer")!;
+  const credit = machine.querySelector<HTMLElement>("#weather-credit")!;
+  let creditTimer: number | undefined;
+  credit.addEventListener("toggle", () => {
+    clearTimeout(creditTimer);
+    if (credit.matches(":popover-open")) {
+      creditTimer = window.setTimeout(() => credit.hidePopover(), 3000);
+    }
+  });
+  const projectedBounds = new THREE.Box3();
+  const projection = new THREE.Matrix4();
   let desktop: HTMLElement | null;
   let reader: HTMLElement | null;
   let readerZoom = machine.hasAttribute("data-from-article") ? 1 : 0;
@@ -190,13 +218,32 @@ export async function showWorkstation({
   let switching = false;
   let started = 0;
   let power = 0;
-  let dirty = true;
   let previous = 0;
+
+  const orbButton = machine.querySelector<HTMLButtonElement>("#orb")!;
+  const ink = machine.querySelector<HTMLVideoElement>("#ink")!;
+  let stirring = false;
+  function settleInk() {
+    ink.pause();
+    orb?.draw(ink);
+    stirring = false;
+    dirty = true;
+  }
+  ink.addEventListener("ended", settleInk);
+  orbButton.addEventListener("click", () => {
+    if (!orb || motion.matches) return;
+    ink.currentTime = 0;
+    stirring = true;
+    ink.play().catch(settleInk);
+  });
 
   const serviceKey = getPart(model.scene, "Function_4");
   const service = setupService({
     scene,
+    renderer,
+    camera,
     model: model.scene,
+    machine,
     key: serviceKey,
     button: serviceButton,
     motion,
@@ -213,16 +260,58 @@ export async function showWorkstation({
     dirty = true;
   }
 
-  function setFraming(inspection: number) {
+  function setFraming(inspection: number, powerZoom: number) {
     const full = Math.max(0.231, 0.274 / camera.aspect);
+    const desk = compact.matches
+      ? 0.215 / camera.aspect
+      : Math.max(0.231, 0.322 / camera.aspect);
     const fit =
       location.pathname === "/"
-        ? full
+        ? THREE.MathUtils.lerp(desk, full, Math.max(powerZoom, inspection))
         : THREE.MathUtils.lerp(0.231, full, inspection);
-    const fov = THREE.MathUtils.radToDeg(2 * Math.atan(fit));
+    const zoom = THREE.MathUtils.lerp(1, service.zoom, inspection);
+    const fov = THREE.MathUtils.radToDeg(2 * Math.atan(fit / zoom));
     if (camera.fov !== fov || dirty) {
       camera.fov = fov;
       camera.updateProjectionMatrix();
+    }
+  }
+
+  function placeObject(button: HTMLButtonElement, bounds: THREE.Box3) {
+    const { min, max } = projectedBounds.copy(bounds).applyMatrix4(projection);
+    const left = ((1 + min.x) * canvas.clientWidth) / 2;
+    const bottom = ((1 - min.y) * canvas.clientHeight) / 2;
+    const width = ((max.x - min.x) * canvas.clientWidth) / 2;
+    const height = ((max.y - min.y) * canvas.clientHeight) / 2;
+    button.style.left = `${left + width / 2}px`;
+    button.style.top = `${bottom - height / 2}px`;
+    button.style.width = `${width}px`;
+    button.style.height = `${height}px`;
+    if (button === thermometer) {
+      credit.style.setProperty("--dial-x", `${left}px`);
+      credit.style.setProperty("--dial-bottom", `${bottom + 8}px`);
+    }
+  }
+
+  function positionRoomControls() {
+    const hidden =
+      on || switching || service.visible || Boolean(reader) || readerZoom > 0;
+    if (thermometer.hidden !== hidden) {
+      thermometer.hidden = hidden;
+      if (hidden && credit.matches(":popover-open")) credit.hidePopover();
+    }
+    const hideOrb = hidden || !orb || compact.matches || motion.matches;
+    if (orbButton.hidden !== hideOrb) {
+      orbButton.hidden = hideOrb;
+    }
+    if (hidden) return;
+    projection.multiplyMatrices(
+      camera.projectionMatrix,
+      camera.matrixWorldInverse,
+    );
+    placeObject(thermometer, room.thermometer);
+    if (!hideOrb && orb) {
+      placeObject(orbButton, orb.bounds);
     }
   }
 
@@ -330,14 +419,20 @@ export async function showWorkstation({
   }
 
   function frame(now: number) {
-    const elapsed = Math.min(now - previous, 100);
+    // Drawing the new materials now would force synchronous shader compilation.
+    if (service.compiling) {
+      previous = now;
+      return;
+    }
+    const elapsed = THREE.MathUtils.clamp(now - previous, 0, 100);
     const raining = !reader && Boolean(weather?.rain);
     if (weather?.storm && !reader && !document.hidden && now >= nextStrike) {
       lastStrike = now;
       nextStrike = now + 14000 + Math.random() * 26000;
       audio.thunder();
     }
-    const moving = service.moving || view.distanceToSquared(pointer) > 0.00001;
+    const moving =
+      stirring || service.moving || view.distanceToSquared(pointer) > 0.00001;
     const zooming = reader ? readerZoom < 1 : readerZoom > 0;
     if (
       !zooming &&
@@ -359,16 +454,22 @@ export async function showWorkstation({
       powered: switching ? !on : on,
     });
     machine.toggleAttribute("data-on", on && !switching && !service.visible);
-    setFraming(inspecting);
     const zoom = THREE.MathUtils.smoothstep(power, 0.13, 1);
-    camera.position.set(2.95 + view.x * 0.85, 5.65 + view.y * 0.45, 13.75);
+    setFraming(inspecting, zoom);
+    if (compact.matches) {
+      camera.position.set(5.2, 6.8, 10.5);
+      aim.set(0.14, 1.85, 0.35);
+    } else {
+      camera.position.set(2.95 + view.x * 0.85, 5.65 + view.y * 0.45, 13.75);
+      aim.set(0.1, 1.96, 0);
+    }
     camera.position.lerp(desktopView, zoom);
     if (zooming || dirty) {
       moveThroughGlass(
         motion.matches ? 1 : Math.max(elapsed, 0) / READER_ZOOM_MS,
       );
     }
-    aim.set(-0.19, 1.96, 0).lerp(center, zoom);
+    aim.lerp(center, zoom);
     if (inspecting > 0) {
       service.inspect(camera, aim);
     }
@@ -382,9 +483,9 @@ export async function showWorkstation({
       desktop.style.width = `${Math.min(canvas.clientWidth, size.x * pixelsPerUnit)}px`;
       desktop.style.height = `${size.y * pixelsPerUnit}px`;
     }
+    positionRoomControls();
     positionKey(key, button);
     positionKey(serviceKey, serviceButton);
-    reflection.map?.offset.set(view.x * 0.052, -view.y * 0.034);
     if (room.dust.visible && !motion.matches && !on) {
       room.dust.rotation.z += elapsed * 0.000025;
     }
@@ -404,6 +505,10 @@ export async function showWorkstation({
     );
     key.material.emissiveIntensity = glow;
     lamp.intensity = 0.92 * glow;
+    if (orb) {
+      orb.scene.visible = !compact.matches;
+      if (stirring) orb.draw(ink);
+    }
     renderer.render(scene, camera);
     dirty = false;
   }
@@ -446,7 +551,10 @@ export async function showWorkstation({
       !on &&
       !service.visible &&
       !motion.matches &&
-      event.pointerType === "mouse"
+      event.pointerType === "mouse" &&
+      event.target !== thermometer &&
+      event.target !== orbButton &&
+      !credit.matches(":popover-open")
     ) {
       pointer.set(
         (event.clientX / innerWidth) * 2 - 1,

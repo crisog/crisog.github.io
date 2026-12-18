@@ -39,9 +39,7 @@ ${profile.bio}
 
 [GitHub](${profile.github}) · [X](${profile.x}) · [Email](${profile.email})
 
-[Résumé](/resume.md)
-
-Room effects based on [Open-Meteo](https://open-meteo.com/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/))`;
+[Résumé](/resume.md)`;
   const links = posts.map(
     (post) => `- [${post.data.title}](/blog/${post.id}.md)`,
   );

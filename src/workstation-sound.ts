@@ -114,6 +114,7 @@ function ambience(weather?: Weather) {
         attack: 0.9,
         sustain: 0.8,
         release: 0.55,
+        pan: -0.25,
         tremolo: { rate: 0.17, depth: 0.08 + wind * 0.45 },
       }),
       noise({
@@ -151,7 +152,7 @@ export function setupSound({ control, isPowered }: SoundParams) {
     }
     patter = window.setTimeout(
       () => {
-        play(drop, { pan: Math.random() - 0.7 });
+        play(drop, { pan: -0.65 + Math.random() * 0.5 });
         scheduleDrop();
       },
       (45 + Math.random() * 155) / rain,
@@ -222,7 +223,7 @@ export function setupSound({ control, isPowered }: SoundParams) {
           roll = play(thunder, {
             volume: 1 - distance * 0.38,
             stretch: 0.88 + Math.random() * 0.44,
-            pan: Math.random() * 0.8 - 0.6,
+            pan: -0.55 + Math.random() * 0.5,
           });
         },
         1000 + distance * 2600,
