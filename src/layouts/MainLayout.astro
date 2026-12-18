@@ -1,4 +1,5 @@
 ---
+import Startup from "@/components/Startup.astro";
 import Desktop from "@/components/Desktop.astro";
 import BaseHead from "@/components/BaseHead.astro";
 import { SITE_DESCRIPTION, SITE_TITLE } from "@/consts";
@@ -19,6 +20,12 @@ const { title = SITE_TITLE, description = SITE_DESCRIPTION, section, back, readi
 <html lang="en" transition:animate="none">
   <head>
     <BaseHead title={title} description={description} />
+    {!reading && (
+      <>
+        <link rel="preload" href="/computer/computer.glb" as="fetch" crossorigin data-scene-preload />
+        <link rel="preload" href="/computer/walnut.webp" as="image" crossorigin data-scene-preload />
+      </>
+    )}
     <ClientRouter />
   </head>
   <body>
@@ -35,13 +42,16 @@ const { title = SITE_TITLE, description = SITE_DESCRIPTION, section, back, readi
           </svg>
           Background noise
         </button>
-        <p role="status">Loading…</p>
+        <Startup />
       </div>
       {reading ? <slot /> : <Desktop section={section} back={back}><slot /></Desktop>}
     </main>
     <script>
-      // Back followed by Escape can cancel the browser transition before its first frame.
-      document.addEventListener("astro:before-swap", ({ viewTransition }) => {
+      document.addEventListener("astro:before-swap", ({ newDocument, viewTransition }) => {
+        // The computer persists across navigation, including trips through the reader.
+        newDocument.head.querySelectorAll("[data-scene-preload]").forEach((link) => link.remove());
+
+        // Back followed by Escape can cancel the browser transition before its first frame.
         viewTransition.ready.catch((error: unknown) => {
           if (!(error instanceof DOMException && error.name === "AbortError")) {
             throw error;
@@ -63,11 +73,13 @@ const { title = SITE_TITLE, description = SITE_DESCRIPTION, section, back, readi
     font-family: "JetBrains Mono";
     src: url("/fonts/JetBrainsMono-Regular.woff2") format("woff2");
     font-weight: 400;
+    font-display: swap;
   }
   @font-face {
     font-family: "JetBrains Mono";
     src: url("/fonts/JetBrainsMono-Bold.woff2") format("woff2");
     font-weight: 700;
+    font-display: swap;
   }
   body {
     margin: 0;
@@ -87,7 +99,7 @@ const { title = SITE_TITLE, description = SITE_DESCRIPTION, section, back, readi
     inset: 0;
     pointer-events: none;
   }
-  .reading [role="status"] {
+  .reading :global(#machine [role="status"]) {
     display: none;
   }
   #machine:not([hidden]) {
@@ -154,8 +166,4 @@ const { title = SITE_TITLE, description = SITE_DESCRIPTION, section, back, readi
     outline: 2px solid #ffb240;
     outline-offset: 3px;
   }
-  p {
-    position: relative;
-  }
-
 </style>
