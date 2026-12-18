@@ -24,8 +24,9 @@ Visitors explore projects, writing and the profile inside a 3D computer.
 - REQ-PC-018. Keep the case shadow on the desk and wall throughout the scan, at full reveal and on return.
 - REQ-PC-019. Use [Open-Meteo](https://open-meteo.com/en/docs) current conditions at 18.4861, −69.9312 for everyone. Let clouds, humidity and temperature shape the room lighting and wind and rain affect the reflected window and opt-in ambience. Preserve AST daylight and fall back to it when the request fails. Refresh at 15-minute intervals on visible computer pages. Keep startup independent of the weather service. Respect reduced motion and article silence.
 - REQ-PC-020. Show the current temperature only on the wall thermometer. Align the liquid with calibrated Celsius and Fahrenheit scales. Leave the column empty if the weather service is unavailable. Keep the lower-left corner clear and credit the weather source in About.
-- REQ-PC-021. Keep rain inside the reflected window. During storms, vary the timing and sound of distant thunder. Let a soft light pulse precede the rumble and skip the pulse for reduced motion. Muting, leaving for an article or clearing weather cancels pending thunder.
+- REQ-PC-021. Keep rain on the exterior window, visible directly or in its reflection. During storms, vary the timing and sound of distant thunder. Let a soft light pulse precede the rumble and skip the pulse for reduced motion. Muting, leaving for an article or clearing weather cancels pending thunder.
 - REQ-PC-022. Show an amber miniature computer during initial load with no extra network dependency or minimum delay. Keep it still for reduced motion. A direct article skips the scene. Preload the computer on scene pages and defer homepage fonts until needed.
+- REQ-PC-023. The left wall window and its blinds cast the sunlight pattern. Use the camera and curved glass to reflect that same opening, including rain and storm light. Moving the camera changes which part is visible. Keep the window consistent in X-ray mode.
 
 ## Scope and acceptance
 
@@ -50,3 +51,4 @@ A fresh visit to / starts powered off. A direct content link opens silently. Art
 - [ ] Compare clear skies, overcast, drizzle and storms at the same hour. Check the outdoor sound switch, article silence, slow or failed weather requests and reduced motion.
 - [ ] Enable background noise before START and listen through startup and shutdown. Check rain against the wall and reflected window, storm timing, reduced motion, and silence after muting during a storm.
 - [ ] On a throttled phone viewport, check the first paint and time to START. Verify the fallback desktop after a failed model request.
+- [ ] At 5:30 PM AST, move the pointer across the scene. Check the reflection against the curved glass, the projected slats and the side view in X-ray. Repeat with clouds and rain.

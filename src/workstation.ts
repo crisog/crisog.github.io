@@ -384,7 +384,6 @@ export async function showWorkstation({
     }
     positionKey(key, button);
     positionKey(serviceKey, serviceButton);
-    reflection.map?.offset.set(view.x * 0.052, -view.y * 0.034);
     if (room.dust.visible && !motion.matches && !on) {
       room.dust.rotation.z += elapsed * 0.000025;
     }
