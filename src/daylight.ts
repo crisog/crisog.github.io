@@ -251,7 +251,7 @@ export async function createRoom(scene: THREE.Scene) {
   Object.assign(sun.shadow.camera, {
     left: -15,
     right: 15,
-    top: 12,
+    top: 20,
     bottom: -12,
     far: 75,
   });

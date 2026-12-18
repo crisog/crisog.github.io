@@ -72,6 +72,12 @@ const apps = [
       machine.hidden = true;
       startClock();
     }).finally(() => {
+      const ink = status.querySelector("video");
+      if (ink) {
+        ink.autoplay = false;
+        ink.loop = false;
+        ink.pause();
+      }
       status.hidden = true;
     });
   }

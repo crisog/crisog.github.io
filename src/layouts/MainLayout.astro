@@ -48,7 +48,8 @@ const { title = SITE_TITLE, description = SITE_DESCRIPTION, section, back, readi
           </svg>
           Background noise
         </button>
-        <Startup />
+        <button id="orb" hidden aria-label="Stir the ink sphere"></button>
+        <Startup reading={reading} />
       </div>
       {reading ? <slot /> : <Desktop section={section} back={back}><slot /></Desktop>}
     </main>
@@ -138,8 +139,11 @@ const { title = SITE_TITLE, description = SITE_DESCRIPTION, section, back, readi
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
   }
-  #power, #service, #thermometer {
+  #power, #service, #thermometer, #orb {
     transform: translate(-50%, -50%);
+  }
+  #orb {
+    border-radius: 50%;
   }
   #thermometer {
     min-width: 44px;
