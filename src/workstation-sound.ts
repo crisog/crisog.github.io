@@ -54,8 +54,55 @@ const drop = defineCue({
   ],
 });
 
+const hum = defineCue({
+  room: 0,
+  layers: [
+    tone({
+      frequency: 120,
+      attack: 0.86,
+      peak: 0.006,
+      sustain: 0.75,
+      release: 0.5,
+    }),
+  ],
+});
+
+const thunder = defineCue({
+  room: 0,
+  vary: { pitch: 0.14, level: 0.16 },
+  layers: [
+    noise({
+      color: "pink",
+      frequency: 330,
+      q: 0.6,
+      attack: 0.045,
+      decay: 0.9,
+      peak: 0.1,
+    }),
+    noise({
+      color: "brown",
+      frequency: 120,
+      glideTo: 60,
+      glideTime: 2.2,
+      q: 0.8,
+      attack: 0.18,
+      decay: 3.8,
+      peak: 0.18,
+    }),
+    noise({
+      color: "brown",
+      frequency: 170,
+      q: 0.9,
+      attack: 0.32,
+      decay: 3.2,
+      peak: 0.11,
+      offset: 0.54,
+    }),
+  ],
+});
+
 function ambience(weather?: Weather) {
-  const { rain = 0, wind = 0, storm = false } = weather ?? {};
+  const { rain = 0, wind = 0 } = weather ?? {};
   return defineCue({
     room: 0,
     layers: [
@@ -69,13 +116,6 @@ function ambience(weather?: Weather) {
         release: 0.55,
         tremolo: { rate: 0.17, depth: 0.08 + wind * 0.45 },
       }),
-      tone({
-        frequency: 120,
-        attack: 0.86,
-        peak: 0.006,
-        sustain: 0.75,
-        release: 0.5,
-      }),
       noise({
         color: "pink",
         type: "bandpass",
@@ -88,15 +128,6 @@ function ambience(weather?: Weather) {
         pan: -0.38,
         tremolo: { rate: 0.57, depth: 0.1 },
       }),
-      noise({
-        color: "brown",
-        frequency: 105,
-        peak: storm ? 0.085 : 0,
-        attack: 1.2,
-        sustain: 0.8,
-        release: 0.55,
-        tremolo: { rate: 0.082, depth: 0.93 },
-      }),
     ],
   });
 }
@@ -108,6 +139,9 @@ type SoundParams = {
 
 export function setupSound({ control, isPowered }: SoundParams) {
   let background: Handle | undefined;
+  let computer: Handle | undefined;
+  let roll: Handle | undefined;
+  let pendingThunder: number | undefined;
   let room = ambience();
   let rain = 0;
   let patter: number | undefined;
@@ -124,22 +158,35 @@ export function setupSound({ control, isPowered }: SoundParams) {
     );
   }
 
-  function updateSound() {
+  function stopWeather() {
     clearTimeout(patter);
+    clearTimeout(pendingThunder);
+    roll?.stop();
+    roll = undefined;
+    background?.stop();
+    background = undefined;
+  }
+
+  function updateSound() {
     control.hidden = Boolean(document.getElementById("reader"));
     const audible = !control.hidden && !document.hidden;
     setEnabled(audible);
-    if (audible && isPowered() && control.ariaPressed === "true") {
-      background ??= start(room);
-      scheduleDrop();
+    if (!audible || control.ariaPressed !== "true") {
+      stopWeather();
+      computer?.stop();
+      computer = undefined;
       return;
     }
-    if (isPowered()) {
-      background?.stop();
-    } else {
-      background?.release();
+    if (!background) {
+      background = start(room);
+      scheduleDrop();
     }
-    background = undefined;
+    if (isPowered()) {
+      computer ??= start(hum);
+    } else {
+      computer?.release();
+      computer = undefined;
+    }
   }
 
   updateSound();
@@ -160,11 +207,26 @@ export function setupSound({ control, isPowered }: SoundParams) {
 
   return {
     setWeather(weather?: Weather) {
-      background?.release();
-      background = undefined;
+      stopWeather();
       rain = weather?.rain ?? 0;
       room = ambience(weather);
       updateSound();
+    },
+    thunder() {
+      if (!background) {
+        return;
+      }
+      const distance = Math.random();
+      pendingThunder = window.setTimeout(
+        () => {
+          roll = play(thunder, {
+            volume: 1 - distance * 0.38,
+            stretch: 0.88 + Math.random() * 0.44,
+            pan: Math.random() * 0.8 - 0.6,
+          });
+        },
+        1000 + distance * 2600,
+      );
     },
     playPower() {
       play(key, { pan: 0.24 });

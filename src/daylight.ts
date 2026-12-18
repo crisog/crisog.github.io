@@ -75,63 +75,39 @@ function canvasMap(size: number) {
   return { ctx, map: new THREE.CanvasTexture(canvas) };
 }
 
-function rainyWindow(scene: THREE.Scene) {
-  const { ctx, map } = canvasMap(384);
-  const wash = new THREE.MeshBasicMaterial({
-    map,
-    color: 0x96cfff,
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-  });
-  const projection = new THREE.Mesh(new THREE.PlaneGeometry(9, 8), wash);
-  projection.position.set(-4.1, 3.5, -3.43);
-  projection.rotation.z = -0.22;
-  projection.visible = false;
-  scene.add(projection);
-
-  const drops = Array.from({ length: 315 }, () => ({
-    x: Math.random() * 384,
-    y: Math.random() * 384,
-    size: 0.45 + Math.random() ** 2 * 1.8,
-    speed: 12 + Math.random() ** 3 * 130,
+function windowRain(panes: Path2D) {
+  const drops = Array.from({ length: 110 }, () => ({
+    x: Math.random() * 43,
+    y: Math.random() * 48,
+    size: 0.32 + Math.random() * 0.48,
+    speed: 0.4 + Math.random() ** 3 * 24,
   }));
-  const fade = ctx.createRadialGradient(192, 184, 20, 192, 184, 189);
-  fade.addColorStop(0, "white");
-  fade.addColorStop(0.7, "rgba(255,255,255,0.36)");
-  fade.addColorStop(1, "rgba(255,255,255,0)");
-  function draw(rain: number, wind: number, seconds: number) {
-    projection.visible = rain > 0;
-    if (!rain) return;
-    wash.opacity = 0.09 + 0.19 * rain;
 
-    ctx.fillStyle = "#121212";
-    ctx.fillRect(0, 0, 384, 384);
+  return (
+    ctx: CanvasRenderingContext2D,
+    rain: number,
+    wind: number,
+    seconds: number,
+  ) => {
+    ctx.clip(panes);
     ctx.lineCap = "round";
-    ctx.strokeStyle = "rgba(255,255,255,0.22)";
-    ctx.fillStyle = "rgba(255,255,255,0.29)";
+    ctx.strokeStyle = "rgba(10,25,44,0.48)";
+    ctx.fillStyle = "rgba(255,255,255,0.85)";
     for (let i = 0; i < drops.length * rain; i++) {
       const drop = drops[i];
-      const y = (drop.y + seconds * drop.speed) % 384;
-      const x = (drop.x + wind * y * 0.34) % 384;
-      const length = drop.speed * 0.1;
-
-      ctx.lineWidth = drop.size;
+      const y = (drop.y + seconds * drop.speed) % 50;
+      const x = (drop.x + wind * y * 0.22) % 43;
+      const length = drop.speed * 0.16;
+      ctx.lineWidth = drop.size * 2;
       ctx.beginPath();
       ctx.moveTo(x, y);
-      ctx.lineTo(x - wind * length * 0.34, y - length);
+      ctx.lineTo(x - wind * length * 0.22, y - length);
       ctx.stroke();
       ctx.beginPath();
-      ctx.arc(x, y, drop.size * 0.73, 0, Math.PI * 2);
+      ctx.arc(x, y + drop.size, drop.size * 0.75, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.globalCompositeOperation = "destination-in";
-    ctx.fillStyle = fade;
-    ctx.fillRect(0, 0, 384, 384);
-    ctx.globalCompositeOperation = "source-over";
-    map.needsUpdate = true;
-  }
-  return { draw, canvas: ctx.canvas };
+  };
 }
 
 export async function createRoom(scene: THREE.Scene) {
@@ -242,7 +218,16 @@ export async function createRoom(scene: THREE.Scene) {
     depthWrite: false,
   });
 
-  const windowLight = rainyWindow(scene);
+  const panes = new Path2D();
+  for (const x of [0, 23]) {
+    for (const y of [0, 29]) {
+      panes.rect(x, y, 17, 21);
+    }
+  }
+  const drawRain = windowRain(panes);
+  const windowTransform = new DOMMatrix([1, 0.18, 0.11, 1, 0, 0]);
+  let reflectionLevel = 0;
+  let edgeLevel = 0;
   const overcast = new THREE.Color(0x9cb9df);
   const warmth = new THREE.Color(0xffc47c);
   const reflectionBase = canvasMap(256).ctx;
@@ -293,7 +278,8 @@ export async function createRoom(scene: THREE.Scene) {
       .lerp(overcast, clouds * 0.6);
     rim.intensity = 25 + 15 * day;
     edge.color.copy(rim.color);
-    edge.intensity = 12 + 21 * day;
+    edgeLevel = 12 + 21 * day;
+    edge.intensity = edgeLevel;
     fill.color.copy(sky.color);
     fill.intensity = 7 + 4 * day;
     rake.intensity = 0.24 + 0.48 * day;
@@ -302,7 +288,7 @@ export async function createRoom(scene: THREE.Scene) {
     mask.fillStyle = "white";
     mask.fillRect(0, 0, 512, 512);
     mask.save();
-    mask.globalAlpha = 0.96 * (1 - noon);
+    mask.globalAlpha = 0.96 * (1 - noon) * direct;
     mask.filter = "blur(1.6px)";
     mask.translate(256, 256);
     mask.rotate(0.16 + 0.19 * evening);
@@ -317,36 +303,43 @@ export async function createRoom(scene: THREE.Scene) {
     ctx.fillStyle = "#030303";
     ctx.fillRect(0, 0, 256, 256);
     ctx.save();
-    ctx.translate(190 - 12 * arc * day, 32 - 12 * noon);
-    ctx.transform(1, 0.18, 0.11, 1, 0, 0);
-    ctx.filter = `blur(${3 + damp * 3}px)`;
-    ctx.fillStyle = "white";
-    ctx.globalAlpha = 1 - lowSun;
-    for (const x of [0, 23]) {
-      for (const y of [0, 29]) {
-        ctx.fillRect(x, y, 17, 21);
-      }
-    }
-    ctx.globalAlpha = lowSun;
+    windowTransform.e = 32 + 12 * arc * day;
+    windowTransform.f = 32 - 12 * noon;
+    ctx.setTransform(windowTransform);
+    ctx.filter = `blur(${2 + damp * 1.5}px)`;
+    ctx.fillStyle = weather?.rain ? "#b9c6d2" : "white";
+    ctx.globalAlpha = 1 - lowSun * direct;
+    ctx.fill(panes);
+    ctx.globalAlpha = lowSun * direct;
     for (let y = 0; y < 48; y += 12) {
       ctx.fillRect(0, y, 43, 6);
     }
     ctx.restore();
-    reflection.color
-      .copy(rim.color)
-      .multiplyScalar(0.027 + 0.19 * day + clouds * 0.09);
+    reflectionLevel =
+      0.027 + 0.19 * day + clouds * 0.09 + 0.07 * (weather?.rain ?? 0);
     glass.ctx.drawImage(ctx.canvas, 0, 0);
     glass.map.needsUpdate = true;
   };
 
-  function rain(weather: Weather | undefined, seconds: number) {
-    windowLight.draw(weather?.rain ?? 0, weather?.wind ?? 0, seconds);
+  function animateWeather(
+    weather: Weather | undefined,
+    seconds: number,
+    flash: number,
+  ) {
+    edge.intensity = edgeLevel + flash * 62;
+    reflection.color
+      .copy(rim.color)
+      .multiplyScalar(reflectionLevel + flash * 0.28);
     if (weather?.rain) {
-      glass.ctx.drawImage(reflectionBase.canvas, 0, 0);
-      glass.ctx.drawImage(windowLight.canvas, 77, -46, 204, 204);
+      const { ctx } = glass;
+      ctx.drawImage(reflectionBase.canvas, 0, 0);
+      ctx.save();
+      ctx.setTransform(windowTransform);
+      drawRain(ctx, weather.rain, weather.wind, seconds);
+      ctx.restore();
       glass.map.needsUpdate = true;
     }
   }
 
-  return { reflection, update, dust, rain };
+  return { reflection, update, dust, animateWeather };
 }
