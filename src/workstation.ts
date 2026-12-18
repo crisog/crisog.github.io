@@ -1,6 +1,7 @@
 import * as THREE from "three/webgpu";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { createRoom, startClock } from "./daylight";
+import { setupService } from "./service";
 import { setupSound } from "./workstation-sound";
 
 const READER_ZOOM_MS = 540;
@@ -127,6 +128,7 @@ function prepareComputer(model: THREE.Object3D) {
 type WorkstationParams = {
   canvas: HTMLCanvasElement;
   button: HTMLButtonElement;
+  serviceButton: HTMLButtonElement;
   sound: HTMLButtonElement;
   machine: HTMLElement;
 };
@@ -134,6 +136,7 @@ type WorkstationParams = {
 export async function showWorkstation({
   canvas,
   button,
+  serviceButton,
   sound,
   machine,
 }: WorkstationParams) {
@@ -189,29 +192,51 @@ export async function showWorkstation({
   let dirty = true;
   let previous = 0;
 
+  const serviceKey = getPart(model.scene, "Function_4");
+  const service = setupService({
+    scene,
+    model: model.scene,
+    key: serviceKey,
+    button: serviceButton,
+    motion,
+    refresh: () => {
+      dirty = true;
+    },
+  });
+
   function resize() {
     const { clientWidth: width, clientHeight: height } = canvas;
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
-    const fitWidth = location.pathname === "/" ? 0.274 / camera.aspect : 0;
-    camera.fov = THREE.MathUtils.radToDeg(
-      2 * Math.atan(Math.max(0.231, fitWidth)),
-    );
-    camera.updateProjectionMatrix();
     dirty = true;
   }
 
-  function positionKey() {
+  function setFraming(inspection: number) {
+    const full = Math.max(0.231, 0.274 / camera.aspect);
+    const fit =
+      location.pathname === "/"
+        ? full
+        : THREE.MathUtils.lerp(0.231, full, inspection);
+    const fov = THREE.MathUtils.radToDeg(2 * Math.atan(fit));
+    if (camera.fov !== fov || dirty) {
+      camera.fov = fov;
+      camera.updateProjectionMatrix();
+    }
+  }
+
+  function positionKey(key: THREE.Mesh, button: HTMLButtonElement) {
     key.localToWorld(projected.set(0, 0.23, 0)).project(camera);
     const scale =
       (canvas.clientHeight * camera.projectionMatrix.elements[5]) /
       (2 * camera.position.length());
     button.hidden =
-      location.pathname !== "/" || projected.y < -1 || projected.x > 1;
+      (!service.visible && location.pathname !== "/") ||
+      Math.abs(projected.y) > 1 ||
+      Math.abs(projected.x) > 1;
     button.style.left = `${(1 + projected.x) * 50}%`;
     button.style.top = `${(1 - projected.y) * 50}%`;
-    button.style.width = `${scale * 1.03}px`;
+    button.style.width = `${scale * (key === serviceKey ? 0.53 : 1.03)}px`;
     button.style.height = `${scale * 0.37}px`;
   }
 
@@ -225,7 +250,6 @@ export async function showWorkstation({
       return;
     }
     switching = true;
-    machine.removeAttribute("data-on");
     started = performance.now();
     playPower();
   }
@@ -236,12 +260,12 @@ export async function showWorkstation({
     reflection.opacity = 1 - power * 0.96;
   }
 
-  function showDesktop() {
+  function updatePowerLabel() {
     button.ariaLabel = on ? "Power key" : "Start computer";
-    machine.toggleAttribute("data-on", on);
   }
 
   function syncPage() {
+    service.reset();
     desktop = document.getElementById("desktop");
     reader = document.getElementById("reader");
     document.getElementById("shutdown")?.addEventListener("click", toggle);
@@ -249,7 +273,7 @@ export async function showWorkstation({
       on = true;
       power = 1;
       lightDisplay();
-      showDesktop();
+      updatePowerLabel();
     }
     resize();
     previous = performance.now();
@@ -269,7 +293,7 @@ export async function showWorkstation({
     if (progress === 1) {
       on = !on;
       switching = false;
-      showDesktop();
+      updatePowerLabel();
     }
   }
 
@@ -303,7 +327,7 @@ export async function showWorkstation({
 
   function frame(now: number) {
     const elapsed = Math.min(now - previous, 100);
-    const moving = view.distanceToSquared(pointer) > 0.00001;
+    const moving = service.moving || view.distanceToSquared(pointer) > 0.00001;
     const zooming = reader ? readerZoom < 1 : readerZoom > 0;
     if (
       !zooming &&
@@ -319,6 +343,13 @@ export async function showWorkstation({
       animatePower(now);
     }
     view.lerp(pointer, 1 - Math.exp(-elapsed / 180));
+    const inspecting = service.update({
+      now,
+      dt: elapsed / 1000,
+      powered: switching ? !on : on,
+    });
+    machine.toggleAttribute("data-on", on && !switching && !service.visible);
+    setFraming(inspecting);
     const zoom = THREE.MathUtils.smoothstep(power, 0.13, 1);
     camera.position.set(2.95 + view.x * 0.85, 5.65 + view.y * 0.45, 13.75);
     camera.position.lerp(desktopView, zoom);
@@ -327,9 +358,13 @@ export async function showWorkstation({
         motion.matches ? 1 : Math.max(elapsed, 0) / READER_ZOOM_MS,
       );
     }
-    camera.lookAt(aim.set(-0.19, 1.96, 0).lerp(center, zoom));
+    aim.set(-0.19, 1.96, 0).lerp(center, zoom);
+    if (inspecting > 0) {
+      service.inspect(camera, aim);
+    }
+    camera.lookAt(aim);
     camera.updateMatrixWorld();
-    if (on && !switching && desktop) {
+    if (on && !switching && !service.visible && desktop) {
       const distance = desktopView.z - center.z;
       const pixelsPerUnit =
         (canvas.clientHeight * camera.projectionMatrix.elements[5]) /
@@ -337,13 +372,18 @@ export async function showWorkstation({
       desktop.style.width = `${Math.min(canvas.clientWidth, size.x * pixelsPerUnit)}px`;
       desktop.style.height = `${size.y * pixelsPerUnit}px`;
     }
-    positionKey();
+    positionKey(key, button);
+    positionKey(serviceKey, serviceButton);
     reflection.map?.offset.set(view.x * 0.052, -view.y * 0.034);
     if (room.dust.visible && !motion.matches && !on) {
       room.dust.rotation.z += elapsed * 0.000025;
     }
     const pulse = motion.matches ? 0 : Math.sin(now * 0.0025);
-    const glow = THREE.MathUtils.lerp(1 + 0.28 * pulse, 0.21, power);
+    const glow = THREE.MathUtils.lerp(
+      1 + 0.28 * pulse,
+      0.21,
+      power * (1 - inspecting),
+    );
     key.material.emissiveIntensity = glow;
     lamp.intensity = 0.92 * glow;
     renderer.render(scene, camera);
@@ -374,7 +414,12 @@ export async function showWorkstation({
     }
   });
   window.addEventListener("pointermove", (event) => {
-    if (!on && !motion.matches && event.pointerType === "mouse") {
+    if (
+      !on &&
+      !service.visible &&
+      !motion.matches &&
+      event.pointerType === "mouse"
+    ) {
       pointer.set(
         (event.clientX / innerWidth) * 2 - 1,
         1 - (event.clientY / innerHeight) * 2,
