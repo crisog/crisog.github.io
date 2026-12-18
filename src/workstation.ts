@@ -2,6 +2,7 @@ import * as THREE from "three/webgpu";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { createRoom, startClock } from "./daylight";
 import { setupService } from "./service";
+import { watchWeather, type Weather } from "./weather";
 import { setupSound } from "./workstation-sound";
 
 const READER_ZOOM_MS = 540;
@@ -240,7 +241,8 @@ export async function showWorkstation({
     button.style.height = `${scale * 0.37}px`;
   }
 
-  const playPower = setupSound({
+  let weather: Weather | undefined;
+  const audio = setupSound({
     control: sound,
     isPowered: () => (switching ? !on : on),
   });
@@ -251,7 +253,7 @@ export async function showWorkstation({
     }
     switching = true;
     started = performance.now();
-    playPower();
+    audio.playPower();
   }
 
   function lightDisplay() {
@@ -327,6 +329,7 @@ export async function showWorkstation({
 
   function frame(now: number) {
     const elapsed = Math.min(now - previous, 100);
+    const raining = !reader && Boolean(weather?.rain);
     const moving = service.moving || view.distanceToSquared(pointer) > 0.00001;
     const zooming = reader ? readerZoom < 1 : readerZoom > 0;
     if (
@@ -334,7 +337,7 @@ export async function showWorkstation({
       !dirty &&
       !switching &&
       !moving &&
-      (motion.matches || on || elapsed < 33)
+      (motion.matches || (on && !raining) || elapsed < 33)
     ) {
       return;
     }
@@ -378,6 +381,9 @@ export async function showWorkstation({
     if (room.dust.visible && !motion.matches && !on) {
       room.dust.rotation.z += elapsed * 0.000025;
     }
+    if (!reader && (dirty || (raining && !motion.matches))) {
+      room.rain(weather, motion.matches ? 0 : now / 1000);
+    }
     const pulse = motion.matches ? 0 : Math.sin(now * 0.0025);
     const glow = THREE.MathUtils.lerp(
       1 + 0.28 * pulse,
@@ -390,11 +396,19 @@ export async function showWorkstation({
     dirty = false;
   }
 
+  let localHour = 0;
+  watchWeather((current) => {
+    weather = current;
+    audio.setWeather(current);
+    room.update(localHour, weather);
+    dirty = true;
+  });
   startClock((hour) => {
     if (reader) {
       return;
     }
-    room.update(hour);
+    localHour = hour;
+    room.update(hour, weather);
     dirty = true;
   });
   lightDisplay();

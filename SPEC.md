@@ -18,10 +18,12 @@ Visitors explore projects, writing and the profile inside a 3D computer.
 - REQ-PC-012. Use a black sphere favicon with white brushstrokes from the profile picture and the browser title `crisog` across the site. Align the date (`YYYY-MM-DD`) to the left of the desktop menu bar. Keep the 12-hour clock with AM and PM on the right beside the power button. Both use Atlantic Standard Time (UTC−4) throughout the year, regardless of visitor location.
 - REQ-PC-013. Light the desk, wall, computer and reflected window using the same Santo Domingo time as the clock. Blend morning sun, neutral midday light, golden hour and cool night continuously without reloading. Keep START visible, the display legible and articles independent of the room.
 - REQ-PC-014. Use “You can call me Cris :)” as the About heading in HTML and Markdown.
-- REQ-PC-015. The top key in the right column and X reveal a hidden X-ray. An amber scan exposes a translucent case and the internal hardware. Inspect with the pointer or touch. The same key or Escape returns to the prior view.
+- REQ-PC-015. The top key in the right column and X reveal a hidden X-ray. An amber scan reveals the internals progressively across the front and around the right side of the case. Inspect with the pointer or touch. The same key or Escape returns to the prior view.
 - REQ-PC-016. START works during inspection. The cathode warms and fades with power. Opening a project boosts the animated bus traces. Preserve optional background audio, article silence and reduced motion. Load internal geometry only on demand.
 - REQ-PC-017. Keep the design unbranded. Base the cutaway on the [1981 universal board](https://www.zimmers.net/anonftp/pub/cbm/schematics/computers/pet/univ/8032080-7.gif) and [12-inch display circuit](https://www.zimmers.net/anonftp/pub/cbm/schematics/computers/pet/univ/display_321448.pdf). Show dual-inline chips, two banks of eight DRAMs, passive cooling, a transformer and a single-gun CRT. The traces illustrate bus activity.
 - REQ-PC-018. Keep the case shadow on the desk and wall throughout the scan, at full reveal and on return.
+- REQ-PC-019. Use [Open-Meteo](https://open-meteo.com/en/docs) current conditions at 18.4861, −69.9312 for everyone. Let clouds, humidity and temperature shape the room lighting and wind and rain affect the reflected window and opt-in ambience. Preserve AST daylight and fall back to it when the request fails. Refresh at 15-minute intervals on visible computer pages. Keep startup independent of the weather service. Respect reduced motion and article silence.
+- REQ-PC-020. Show the current temperature only on the wall thermometer. Align the liquid with calibrated Celsius and Fahrenheit scales. Leave the column empty if the weather service is unavailable. Keep the lower-left corner clear and credit the weather source in About.
 
 ## Scope and acceptance
 
@@ -43,3 +45,4 @@ A fresh visit to / starts powered off. A direct content link opens silently. Art
 - [ ] Check the tab title and favicon on all pages and the greeting in both About formats.
 - [ ] Discover the service key, inspect the powered and unpowered hardware, test activity and power, return and navigate on desktop and mobile.
 - [ ] At 8 AM AST, toggle X twice. Hold each view past a clock tick and check the stripes of sunlight around the case.
+- [ ] Compare clear skies, overcast, drizzle and storms at the same hour. Check the outdoor sound switch, article silence, slow or failed weather requests and reduced motion.

@@ -1,4 +1,6 @@
 import * as THREE from "three/webgpu";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import type { Weather } from "./weather";
 
 export function startClock(onTime?: (hour: number) => void) {
   const timeZone = "America/Santo_Domingo";
@@ -73,12 +75,83 @@ function canvasMap(size: number) {
   return { ctx, map: new THREE.CanvasTexture(canvas) };
 }
 
+function rainyWindow(scene: THREE.Scene) {
+  const { ctx, map } = canvasMap(384);
+  const wash = new THREE.MeshBasicMaterial({
+    map,
+    color: 0x96cfff,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  const projection = new THREE.Mesh(new THREE.PlaneGeometry(9, 8), wash);
+  projection.position.set(-4.1, 3.5, -3.43);
+  projection.rotation.z = -0.22;
+  projection.visible = false;
+  scene.add(projection);
+
+  const drops = Array.from({ length: 315 }, () => ({
+    x: Math.random() * 384,
+    y: Math.random() * 384,
+    size: 0.45 + Math.random() ** 2 * 1.8,
+    speed: 12 + Math.random() ** 3 * 130,
+  }));
+  const fade = ctx.createRadialGradient(192, 184, 20, 192, 184, 189);
+  fade.addColorStop(0, "white");
+  fade.addColorStop(0.7, "rgba(255,255,255,0.36)");
+  fade.addColorStop(1, "rgba(255,255,255,0)");
+  function draw(rain: number, wind: number, seconds: number) {
+    projection.visible = rain > 0;
+    if (!rain) return;
+    wash.opacity = 0.09 + 0.19 * rain;
+
+    ctx.fillStyle = "#121212";
+    ctx.fillRect(0, 0, 384, 384);
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "rgba(255,255,255,0.22)";
+    ctx.fillStyle = "rgba(255,255,255,0.29)";
+    for (let i = 0; i < drops.length * rain; i++) {
+      const drop = drops[i];
+      const y = (drop.y + seconds * drop.speed) % 384;
+      const x = (drop.x + wind * y * 0.34) % 384;
+      const length = drop.speed * 0.1;
+
+      ctx.lineWidth = drop.size;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x - wind * length * 0.34, y - length);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(x, y, drop.size * 0.73, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalCompositeOperation = "destination-in";
+    ctx.fillStyle = fade;
+    ctx.fillRect(0, 0, 384, 384);
+    ctx.globalCompositeOperation = "source-over";
+    map.needsUpdate = true;
+  }
+  return { draw, canvas: ctx.canvas };
+}
+
 export async function createRoom(scene: THREE.Scene) {
   const loader = new THREE.TextureLoader();
-  const [wood, plaster] = await Promise.all([
+  const [wood, plaster, thermometer] = await Promise.all([
     loader.loadAsync("/computer/walnut.webp"),
     loader.loadAsync("/computer/plaster.webp"),
+    new GLTFLoader().loadAsync("/computer/thermometer.glb"),
   ]);
+  const column = thermometer.scene.getObjectByName("Column");
+  if (!column) {
+    throw new Error("Missing thermometer column");
+  }
+  thermometer.scene.traverse((part) => {
+    if (part instanceof THREE.Mesh) {
+      part.castShadow = true;
+      part.receiveShadow = true;
+    }
+  });
+  scene.add(thermometer.scene);
   const desk = roomPlane(wood, 0xb2cbd4);
   desk.rotation.x = -Math.PI / 2;
   const contact = canvasMap(256);
@@ -169,7 +242,11 @@ export async function createRoom(scene: THREE.Scene) {
     depthWrite: false,
   });
 
-  function update(hour: number) {
+  const windowLight = rainyWindow(scene);
+  const overcast = new THREE.Color(0x9cb9df);
+  const warmth = new THREE.Color(0xffc47c);
+  const reflectionBase = canvasMap(256).ctx;
+  const update = (hour: number, weather?: Weather) => {
     const { smoothstep, lerp } = THREE.MathUtils;
     const day = smoothstep(hour, 5.5, 7.5) * (1 - smoothstep(hour, 17.5, 19.5));
     const noon = smoothstep(hour, 8, 11.5) * (1 - smoothstep(hour, 15, 17.5));
@@ -177,26 +254,43 @@ export async function createRoom(scene: THREE.Scene) {
     const lowSun = day - noon;
     const arc = smoothstep(hour, 6, 19);
 
-    dust.material.opacity = 0.38 * lowSun;
-    dust.visible = lowSun > 0;
+    // The tube starts 0.122 scene units below the −10°C tick. Each degree spans 0.031 units.
+    column.visible = Boolean(weather);
+    if (weather) {
+      column.scale.y =
+        0.122 +
+        (THREE.MathUtils.clamp(weather.temperature, -10, 50) + 10) * 0.031;
+    }
+    const clouds = weather?.cloud ?? 0;
+    const damp = smoothstep(weather?.humidity ?? 0, 65, 100);
+    const heat = smoothstep(weather?.temperature ?? 0, 26, 36);
+    const direct = 1 - 0.88 * clouds;
+    dust.material.opacity = 0.38 * lowSun * direct;
+    dust.visible = lowSun > 0 && clouds < 0.9;
 
     sun.position.set(
       -17 + noon * 8,
       9 + 13 * noon - 1.7 * evening,
       8 + 2 * arc,
     );
-    sun.intensity = day * lerp(3580, 1270, noon);
+    sun.intensity = day * lerp(3580, 1270, noon) * direct;
     sun.color
       .set(0xffb765)
       .lerp(new THREE.Color(0xff853e), evening)
-      .lerp(new THREE.Color(0xf5f8ff), noon);
+      .lerp(new THREE.Color(0xf5f8ff), noon)
+      .lerp(warmth, heat * 0.18)
+      .lerp(overcast, clouds * 0.93);
     sun.shadow.needsUpdate = true;
-    sky.intensity = 0.105 + 0.12 * day + 0.54 * noon;
+    sky.intensity = (0.105 + 0.12 * day + 0.54 * noon) * (1 - clouds * 0.26);
     sky.color
       .set(0xabc4e9)
       .lerp(new THREE.Color(0xffba87), day)
-      .lerp(new THREE.Color(0xe0edff), noon);
-    rim.color.set(0x90bcf8).lerp(sun.color, day);
+      .lerp(new THREE.Color(0xe0edff), noon)
+      .lerp(overcast, clouds * 0.82);
+    rim.color
+      .set(0x90bcf8)
+      .lerp(sun.color, day)
+      .lerp(overcast, clouds * 0.6);
     rim.intensity = 25 + 15 * day;
     edge.color.copy(rim.color);
     edge.intensity = 12 + 21 * day;
@@ -219,13 +313,13 @@ export async function createRoom(scene: THREE.Scene) {
     mask.restore();
     blinds.map.needsUpdate = true;
 
-    const ctx = glass.ctx;
+    const ctx = reflectionBase;
     ctx.fillStyle = "#030303";
     ctx.fillRect(0, 0, 256, 256);
     ctx.save();
     ctx.translate(190 - 12 * arc * day, 32 - 12 * noon);
     ctx.transform(1, 0.18, 0.11, 1, 0, 0);
-    ctx.filter = "blur(3px)";
+    ctx.filter = `blur(${3 + damp * 3}px)`;
     ctx.fillStyle = "white";
     ctx.globalAlpha = 1 - lowSun;
     for (const x of [0, 23]) {
@@ -238,9 +332,21 @@ export async function createRoom(scene: THREE.Scene) {
       ctx.fillRect(0, y, 43, 6);
     }
     ctx.restore();
+    reflection.color
+      .copy(rim.color)
+      .multiplyScalar(0.027 + 0.19 * day + clouds * 0.09);
+    glass.ctx.drawImage(ctx.canvas, 0, 0);
     glass.map.needsUpdate = true;
-    reflection.color.copy(rim.color).multiplyScalar(0.027 + 0.19 * day);
+  };
+
+  function rain(weather: Weather | undefined, seconds: number) {
+    windowLight.draw(weather?.rain ?? 0, weather?.wind ?? 0, seconds);
+    if (weather?.rain) {
+      glass.ctx.drawImage(reflectionBase.canvas, 0, 0);
+      glass.ctx.drawImage(windowLight.canvas, 77, -46, 204, 204);
+      glass.map.needsUpdate = true;
+    }
   }
 
-  return { reflection, update, dust };
+  return { reflection, update, dust, rain };
 }
