@@ -1,64 +1,36 @@
 ---
 import { projects } from "@/projects";
-
-interface Props {
-  limit?: number;
-}
-
-const { limit } = Astro.props;
-
-const displayedProjects = limit ? projects.slice(0, limit) : projects;
 ---
 
-<div class="grid md:grid-cols-3 gap-6 pt-8">
-  {
-    displayedProjects.map((project) => (
-      <div class="border border-white/20 p-6 flex flex-col gap-3 hover:border-white/60 transition-colors backdrop-blur-sm">
-        <div class="text-xs opacity-60 tracking-widest">{project.number}</div>
-        <h3 class="text-lg tracking-wide">{project.name}</h3>
-        <p class="text-xs opacity-70 leading-relaxed">
-          {project.description}
-        </p>
-        <div class="mt-auto pt-2 flex gap-3 items-center">
-          {project.secondaryUrl ? (
-            <>
-              <a
-                href={project.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                class="text-sm hover:opacity-60 transition-opacity"
-              >
-                {project.primaryIcon === "globe" ? (
-                  <i class="fas fa-globe opacity-60" />
-                ) : (
-                  <img src="/railway-logo-light.svg" alt="Railway" class="h-4 w-4 opacity-60 inline-block" />
-                )}
-              </a>
-              <a
-                href={project.secondaryUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                class="text-sm hover:opacity-60 transition-opacity"
-              >
-                <i class="fab fa-github opacity-60" />
-              </a>
-            </>
-          ) : (
-            <a
-              href={project.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              class="text-sm hover:opacity-60 transition-opacity"
-            >
-              {project.primaryIcon === "railway" ? (
-                <img src="/railway-logo-light.svg" alt="Railway" class="h-4 w-4 opacity-60 inline-block" />
-              ) : (
-                <i class="fab fa-github opacity-60" />
-              )}
-            </a>
-          )}
-        </div>
-      </div>
-    ))
+{projects.map((project) => (
+  <details name="project">
+    <summary>{project.name}</summary>
+    <p>{project.description}</p>
+    <a href={project.url} target="_blank" rel="noopener noreferrer">
+      {project.destination} ↗
+    </a>
+    {project.source && (
+      <a href={project.source} target="_blank" rel="noopener noreferrer">
+        GitHub ↗
+      </a>
+    )}
+  </details>
+))}
+
+<style>
+  details {
+    border-bottom: 1px solid #ffc05c36;
   }
-</div>
+  summary {
+    padding: 0.45em;
+    cursor: pointer;
+  }
+  summary:hover, summary:focus-visible, details[open] summary {
+    color: var(--ink);
+    background: var(--amber);
+  }
+  a {
+    display: inline-block;
+    margin: 0 1em 0.7em 0;
+  }
+</style>

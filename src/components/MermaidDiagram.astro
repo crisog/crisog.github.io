@@ -20,7 +20,7 @@ declare global {
 
   if (!window.mermaidInitialized) {
     mermaid.initialize({
-      startOnLoad: true,
+      startOnLoad: false,
       theme: "base",
       themeVariables: {
         // Background colors
@@ -62,6 +62,13 @@ declare global {
     });
     window.mermaidInitialized = true;
   }
+  document.addEventListener("astro:page-load", () => {
+    if (document.querySelector(".mermaid")) {
+      mermaid.run().then(() => {
+        document.querySelector("article :target")?.scrollIntoView();
+      }).catch(console.error);
+    }
+  });
 </script>
 
 <figure class="flex flex-col items-center justify-center my-4">

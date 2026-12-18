@@ -4,30 +4,9 @@ import WorkExperience from "@/components/WorkExperience.astro";
 ---
 
 <MainLayout
-  title="Resume | Cristopher Ortega"
-  description="Professional resume of Cristopher Ortega"
+  description="Professional experience of crisog"
+  section="Résumé"
+  back={{ label: "About", href: "/about/" }}
 >
-  <div class="relative min-h-screen bg-bg-primary text-white">
-    <div class="relative z-10 min-h-screen flex flex-col">
-      <main class="flex-1 px-6 py-12">
-        <div class="max-w-4xl mx-auto space-y-8">
-          <div class="space-y-2">
-            <h1 class="text-4xl md:text-5xl tracking-tight font-light">Resume</h1>
-            <div class="flex items-center gap-2 text-sm opacity-60 tracking-wider">
-              <span>{">"}</span>
-              <span>work experience & background</span>
-            </div>
-          </div>
-
-          <WorkExperience />
-        </div>
-      </main>
-
-      <footer class="border-t border-white/20 backdrop-blur-sm">
-        <div class="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between text-xs opacity-60">
-          <div class="tracking-widest">© {new Date().getFullYear()}</div>
-        </div>
-      </footer>
-    </div>
-  </div>
+  <WorkExperience />
 </MainLayout>

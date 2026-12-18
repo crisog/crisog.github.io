@@ -3,198 +3,217 @@ import type { CollectionEntry } from "astro:content";
 import type { MarkdownHeading } from "astro";
 import MainLayout from "@/layouts/MainLayout.astro";
 import FormattedDate from "@/components/FormattedDate.astro";
-import { TocSidebar } from "@/components/react/toc-sidebar";
-import { TocMobile } from "@/components/react/toc-mobile";
-import { ScrollToTop } from "@/components/react/scroll-to-top";
 
 type Props = CollectionEntry<"blog">["data"] & {
-  headings?: MarkdownHeading[];
+  headings: MarkdownHeading[];
 };
 
-const { title, description, pubDate, updatedDate, heroImage, headings = [] } = Astro.props;
+const { title, description, pubDate, updatedDate, headings } = Astro.props;
 ---
 
-<MainLayout title={title} description={description}>
-  <div class="relative min-h-screen bg-bg-primary text-text-primary">
-    <div class="relative z-10 min-h-screen flex flex-col">
-      <main class="flex-1 px-6 py-12">
-        <div id="blog-content" class="max-w-4xl mx-auto space-y-8">
-          <div class="space-y-4 border-b border-border-primary pb-8">
-            <a
-              href="/blog"
-              class="inline-flex items-center gap-2 text-sm text-text-secondary hover:text-text-primary transition-colors tracking-wider"
-            >
-              <span>{"<"}</span>
-              <span>BACK TO BLOG</span>
-            </a>
-            <h1 class="text-3xl md:text-5xl tracking-tight font-light leading-tight text-text-primary">
-              {title}
-            </h1>
-            <div class="flex items-center gap-4 text-sm text-text-secondary tracking-wider">
-              <FormattedDate date={pubDate} />
-              {
-                updatedDate && (
-                  <>
-                    <span>•</span>
-                    <span>Updated <FormattedDate date={updatedDate} /></span>
-                  </>
-                )
-              }
-            </div>
-          </div>
-
-          {/* Mobile TOC - hidden on desktop (>=1200px) */}
-          {headings.length > 0 && (
-            <div class="block [@media(min-width:1200px)]:hidden">
-              <TocMobile headings={headings} client:load />
-            </div>
-          )}
-
-          <article class="prose prose-invert prose-sm md:prose-base max-w-none">
-            <slot />
-          </article>
-        </div>
-
-        {/* Desktop TOC Sidebar - hidden on mobile (<1200px) */}
-        {headings.length > 0 && (
-          <div class="hidden [@media(min-width:1200px)]:block">
-            <TocSidebar headings={headings} client:load />
-          </div>
-        )}
-      </main>
-
-      <footer class="border-t border-border-primary backdrop-blur-sm">
-        <div class="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between text-xs text-text-secondary">
-          <div class="tracking-widest">© {new Date().getFullYear()}</div>
-        </div>
-      </footer>
-    </div>
+<MainLayout title={title} description={description} reading>
+  <div id="reader">
+    <nav aria-label="Article navigation">
+      <a href="/blog/" aria-label="Back to Writing" aria-keyshortcuts="Escape">
+        <span aria-hidden="true">←</span> Writing <kbd>Esc</kbd>
+      </a>
+    </nav>
+    <header>
+      <div class="date">
+        <FormattedDate date={pubDate} />
+        {updatedDate && <> · Updated <FormattedDate date={updatedDate} /></>}
+      </div>
+      <h1>{title}</h1>
+      {headings.length > 0 && (
+        <details>
+          <summary>Contents</summary>
+          {headings.map(({ text, slug, depth }) => (
+            <a class:list={{ nested: depth > 2 }} href={`#${slug}`}>{text}</a>
+          ))}
+        </details>
+      )}
+    </header>
+    <article><slot /></article>
+    <footer><a href="/blog/">← All writing</a></footer>
   </div>
-  <ScrollToTop client:load />
 </MainLayout>
 
-<style is:global>
-  article.prose {
-    @apply leading-relaxed;
-    color: var(--text-primary);
-    line-height: 1.8;
-    font-size: 1rem;
+<style>
+  #reader {
+    --amber: #ffbc5b;
+    --rule: #3a3024;
+    --column: 44rem;
+    --wide: 58rem;
+    --gutter: clamp(20px, 5vw, 56px);
+    --mono: "JetBrains Mono", monospace;
+    position: relative;
+    min-height: 100dvh;
+    background-color: #100f0d;
+    background-image: radial-gradient(#ffcd8008 0.6px, transparent 0.9px);
+    background-size: 3px 3px;
+    color: #ede6d9;
+    font: 400 clamp(18px, 1.4vw, 20px)/1.75 system-ui, sans-serif;
+    overflow-wrap: anywhere;
   }
-
-  @media (min-width: 768px) {
-    article.prose {
-      font-size: 1.0625rem;
-      line-height: 1.85;
+  nav {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    padding-inline: max(20px, (100% - var(--wide)) / 2);
+    min-height: 60px;
+    background: #100f0d;
+    border-bottom: 1px solid var(--rule);
+  }
+  nav a, footer a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    gap: 0.65em;
+    text-decoration: none;
+    font: 700 15px var(--mono);
+  }
+  nav span {
+    font-size: 1.4em;
+  }
+  kbd {
+    color: #bdb3a4;
+    border: 1px solid #544938;
+    border-radius: 4px;
+    padding: 2px 5px;
+    font: 12px var(--mono);
+  }
+  @media (pointer: coarse) {
+    kbd {
+      display: none;
     }
   }
-
-  article.prose h1,
-  article.prose h2,
-  article.prose h3,
-  article.prose h4,
-  article.prose h5,
-  article.prose h6 {
-    @apply tracking-tight pb-3 mb-6;
-    color: var(--text-primary);
-    border-bottom: 1px solid var(--border-primary);
-    font-weight: 300;
+  header, article, footer {
+    margin: 0 auto;
+    padding-inline: var(--gutter);
+    max-width: var(--column);
   }
-
-  article.prose h1 {
-    @apply text-3xl md:text-4xl mt-12;
+  header {
+    padding-top: clamp(2rem, 6vh, 5rem);
   }
-
-  article.prose h2 {
-    @apply text-2xl md:text-3xl mt-12 mb-6;
+  .date {
+    color: #c8baa6;
+    font: 14px/1.6 var(--mono);
   }
-
-  article.prose h3 {
-    @apply text-xl md:text-2xl mt-10 mb-5;
+  h1, article :global(:is(h2, h3, h4, h5, h6)) {
+    font-family: var(--mono);
+    color: var(--amber);
+    line-height: 1.25;
+    text-wrap: balance;
+    letter-spacing: -0.045em;
+    scroll-margin-top: 84px;
   }
-
-  article.prose h4 {
-    @apply mt-8;
+  h1 {
+    font-size: clamp(1.75rem, 4vw, 2.65rem);
+    margin: 0.4em 0 0.75em;
   }
-
-  article.prose p {
-    @apply mb-6;
-    color: var(--text-secondary);
+  details {
+    border-block: 1px solid var(--rule);
+    padding: 0.65rem 0;
+    font: 15px/1.65 var(--mono);
   }
-
-  article.prose a {
-    @apply underline transition-colors;
-    color: var(--accent-primary);
-    text-decoration-color: rgba(126, 184, 218, 0.4);
+  details a {
+    display: block;
+    padding: 0.3em 0;
   }
-
-  article.prose a:hover {
-    text-decoration-color: var(--accent-primary);
+  details .nested {
+    margin-left: 1.5em;
   }
-
-  /* Inline code (not in pre blocks) */
-  article.prose :not(pre) > code {
-    @apply px-1.5 py-0.5 text-sm;
-    background-color: var(--bg-elevated);
-    border: 1px solid var(--border-primary);
+  #reader :global(summary) {
+    cursor: pointer;
+    color: var(--amber);
+    padding: 0.25em 0;
   }
-
-  /* Code blocks - minimal styling to let Shiki handle colors */
-  article.prose pre {
-    @apply p-5 overflow-x-auto my-8;
-    background-color: var(--bg-surface) !important;
-    border: 1px solid var(--border-primary);
-    line-height: 1.6;
+  #reader :global(a) {
+    color: var(--amber);
+    text-underline-offset: 0.2em;
   }
-
-  article.prose pre code {
-    @apply text-sm;
-    font-size: 0.9rem;
+  #reader :global(a:hover), #reader :global(summary:hover) {
+    color: #fff1ce;
   }
-
-  article.prose ul,
-  article.prose ol {
-    @apply my-6 space-y-3;
-    color: var(--text-secondary);
+  #reader :global(:focus-visible) {
+    outline: 2px solid var(--amber);
+    outline-offset: 4px;
   }
-
-  article.prose li {
-    @apply ml-6;
-    line-height: 1.8;
+  article {
+    margin-top: 2rem;
   }
-
-  article.prose li p {
-    @apply my-2;
+  article :global(:is(h2,h3,h4,h5,h6)) {
+    font-size: 1.16em;
+    margin: 1.85em 0 0.7em;
   }
-
-  article.prose blockquote {
-    @apply pl-6 py-2 italic my-8;
-    border-left: 2px solid var(--border-hover);
-    color: var(--text-secondary);
+  article :global(h2) {
+    font-size: 1.44em;
   }
-
-  article.prose img {
-    @apply my-6;
-    border: 1px solid var(--border-hover);
+  article :global(p) {
+    margin: 0 0 1.1em;
   }
-
-  article.prose table {
-    @apply w-full border-collapse my-6;
+  article :global(:is(pre,code)) {
+    font-family: var(--mono);
   }
-
-  article.prose th,
-  article.prose td {
-    @apply px-4 py-2 text-left;
-    border: 1px solid var(--border-primary);
+  article :global(:not(pre) > code) {
+    font-size: 0.88em;
+    color: #ffd092;
   }
-
-  article.prose th {
-    @apply tracking-wider;
-    background-color: var(--bg-surface);
-    font-weight: 400;
+  article :global(:is(figure, pre:not(.mermaid), p:has(> img:only-child))) {
+    margin-block: 1.7em;
+    margin-inline: min(0px, max((var(--column) - var(--wide)) / 2, (100% - 100vw) / 2 + var(--gutter)));
   }
-
-  article.prose hr {
-    @apply my-8;
-    border-color: var(--border-primary);
+  article :global(pre) {
+    overflow-x: auto;
+    scrollbar-color: #90734f #191713;
+  }
+  article :global(pre:not(.mermaid)) {
+    padding: clamp(1rem, 2vw, 1.6rem);
+    font-size: 0.86em;
+    line-height: 1.65;
+    border: 1px solid var(--rule);
+    background: #0b0b0a !important;
+    white-space: pre !important;
+  }
+  article :global(img) {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  article :global(table) {
+    border-collapse: collapse;
+    width: 100%;
+  }
+  article :global(:is(th, td)) {
+    border: 1px solid var(--rule);
+    padding: 0.55em;
+    overflow-wrap: normal;
+  }
+  @media (max-width: 600px) {
+    article :global(table) {
+      display: block;
+      overflow-x: auto;
+    }
+    article :global(:is(th, td)) {
+      padding: 0.4em;
+      font-size: 14px;
+    }
+  }
+  article :global(.mermaid) {
+    text-align: center;
+  }
+  article :global(.mermaid svg) {
+    min-width: 32rem;
+    height: auto;
+  }
+  article :global(figure p) {
+    text-align: center;
+    font-size: 0.84em;
+    color: #c8baa6;
+  }
+  footer {
+    padding-block: 2rem 5rem;
   }
 </style>

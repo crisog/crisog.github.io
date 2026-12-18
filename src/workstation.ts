@@ -1,7 +1,9 @@
 import * as THREE from "three/webgpu";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { createRoom, startClock } from "./daylight";
 import { setupSound } from "./workstation-sound";
 
+const READER_ZOOM_MS = 540;
 const BOOT_MS = 1100;
 const SHUTDOWN_MS = 480;
 const KEY_TRAVEL = 0.068;
@@ -22,28 +24,6 @@ function screenTexture(ctx: CanvasRenderingContext2D) {
   map.flipY = false;
   map.colorSpace = THREE.SRGBColorSpace;
   return map;
-}
-
-function makeReflections() {
-  const ctx = surface();
-  ctx.fillStyle = "#070504";
-  ctx.fillRect(0, 0, 1024, 824);
-  ctx.filter = "blur(10px)";
-  ctx.fillStyle = "#483b2d";
-  ctx.translate(772, 96);
-  ctx.transform(1, 0.2, 0.1, 1, 0, 0);
-  for (const x of [0, 92]) {
-    for (const y of [0, 98]) {
-      ctx.fillRect(x, y, 68, 72);
-    }
-  }
-  const map = screenTexture(ctx);
-  return new THREE.MeshBasicMaterial({
-    map,
-    transparent: true,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-  });
 }
 
 function createDisplay(portrait: HTMLImageElement) {
@@ -111,36 +91,7 @@ function getPart(model: THREE.Object3D, name: string) {
   return part;
 }
 
-function lightScene(scene: THREE.Scene) {
-  const rim = new THREE.SpotLight(0xffd3ad, 22, 9, 0.65, 0.94);
-  rim.target.position.set(0, 4, 0);
-
-  rim.position.set(-2, 7, -3);
-  const fill = new THREE.PointLight(0xffe8cf, 17, 11);
-  fill.position.set(3, 6, 3);
-  const edge = new THREE.PointLight(0xffd5af, 6, 6);
-  edge.position.set(-4, 4, -0.2);
-  const rake = new THREE.PointLight(0xffcf91, 1.35, 3.7);
-  rake.position.set(-1.65, 1.43, -0.45);
-
-  const backlight = new THREE.PointLight(0xff860e, 0, 4.5);
-  backlight.position.set(0, 1.8, 0.51);
-  const lamp = new THREE.PointLight(0xff8500, 0, 1.1);
-
-  scene.add(
-    rim,
-    rim.target,
-    edge,
-    rake,
-    fill,
-    backlight,
-    lamp,
-    new THREE.AmbientLight(0xffe0c3, 0.065),
-  );
-  return { lamp, backlight };
-}
-
-function texturePlastic(model: THREE.Object3D) {
+function prepareComputer(model: THREE.Object3D) {
   const grain = new THREE.DataTexture(
     crypto.getRandomValues(new Uint8Array(128 * 128)),
     128,
@@ -159,6 +110,8 @@ function texturePlastic(model: THREE.Object3D) {
     ) {
       return;
     }
+    part.castShadow = true;
+    part.receiveShadow = true;
     const material = part.material;
     if (
       material.name === "Graphite ABS" ||
@@ -175,16 +128,14 @@ type WorkstationParams = {
   canvas: HTMLCanvasElement;
   button: HTMLButtonElement;
   sound: HTMLButtonElement;
-  desktop: HTMLElement;
-  shutdown: HTMLButtonElement;
+  machine: HTMLElement;
 };
 
 export async function showWorkstation({
   canvas,
   button,
   sound,
-  desktop,
-  shutdown,
+  machine,
 }: WorkstationParams) {
   const renderer = new THREE.WebGPURenderer({
     canvas,
@@ -192,19 +143,21 @@ export async function showWorkstation({
     alpha: false,
   });
   const portrait = new Image();
-  portrait.src = "/workstation/portrait.png";
-  const [model] = await Promise.all([
-    new GLTFLoader().loadAsync("/workstation/computer.glb"),
+  portrait.src = "/computer/portrait.png";
+  renderer.shadowMap.enabled = true;
+  const scene = new THREE.Scene();
+  const [model, room] = await Promise.all([
+    new GLTFLoader().loadAsync("/computer/computer.glb"),
+    createRoom(scene),
     renderer.init(),
     portrait.decode(),
   ]);
-  const scene = new THREE.Scene();
-  texturePlastic(model.scene);
+  prepareComputer(model.scene);
   scene.add(model.scene);
   const key = getPart(model.scene, "Start");
   const rest = key.position.clone();
   key.material.roughness = 0.44;
-  const reflection = makeReflections();
+  const { reflection } = room;
   getPart(model.scene, "Glass").material = reflection;
   const display = createDisplay(portrait);
   const screen = getPart(model.scene, "Display");
@@ -212,7 +165,10 @@ export async function showWorkstation({
   const bounds = new THREE.Box3().setFromObject(screen);
   const center = bounds.getCenter(new THREE.Vector3());
   const size = bounds.getSize(new THREE.Vector3());
-  const { lamp, backlight } = lightScene(scene);
+  const backlight = new THREE.PointLight(0xff860e, 0, 4.5);
+  backlight.position.set(0, 1.8, 0.51);
+  const lamp = new THREE.PointLight(0xff8500, 0, 1.1);
+  scene.add(lamp, backlight);
   lamp.position.copy(rest);
   lamp.position.y += 0.25;
   lamp.position.z += 0.09;
@@ -223,21 +179,24 @@ export async function showWorkstation({
   const pointer = new THREE.Vector2();
   const view = new THREE.Vector2();
   const projected = new THREE.Vector3();
+  let desktop: HTMLElement | null;
+  let reader: HTMLElement | null;
+  let readerZoom = machine.hasAttribute("data-from-article") ? 1 : 0;
   let on = false;
   let switching = false;
   let started = 0;
   let power = 0;
   let dirty = true;
   let previous = 0;
-  display.draw(0);
 
   function resize() {
     const { clientWidth: width, clientHeight: height } = canvas;
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
+    const fitWidth = location.pathname === "/" ? 0.274 / camera.aspect : 0;
     camera.fov = THREE.MathUtils.radToDeg(
-      2 * Math.atan(Math.max(0.231, 0.274 / camera.aspect)),
+      2 * Math.atan(Math.max(0.231, fitWidth)),
     );
     camera.updateProjectionMatrix();
     dirty = true;
@@ -248,23 +207,53 @@ export async function showWorkstation({
     const scale =
       (canvas.clientHeight * camera.projectionMatrix.elements[5]) /
       (2 * camera.position.length());
-    button.hidden = projected.y < -1 || projected.x > 1;
+    button.hidden =
+      location.pathname !== "/" || projected.y < -1 || projected.x > 1;
     button.style.left = `${(1 + projected.x) * 50}%`;
     button.style.top = `${(1 - projected.y) * 50}%`;
     button.style.width = `${scale * 1.03}px`;
     button.style.height = `${scale * 0.37}px`;
   }
 
-  const playPower = setupSound(sound);
+  const playPower = setupSound({
+    control: sound,
+    isPowered: () => (switching ? !on : on),
+  });
 
   function toggle() {
     if (switching) {
       return;
     }
     switching = true;
-    desktop.hidden = true;
+    machine.removeAttribute("data-on");
     started = performance.now();
-    playPower(!on);
+    playPower();
+  }
+
+  function lightDisplay() {
+    display.draw(power);
+    backlight.intensity = 7 * power;
+    reflection.opacity = 1 - power * 0.96;
+  }
+
+  function showDesktop() {
+    button.ariaLabel = on ? "Power key" : "Start computer";
+    machine.toggleAttribute("data-on", on);
+  }
+
+  function syncPage() {
+    desktop = document.getElementById("desktop");
+    reader = document.getElementById("reader");
+    document.getElementById("shutdown")?.addEventListener("click", toggle);
+    if (!on && !switching && location.pathname !== "/") {
+      on = true;
+      power = 1;
+      lightDisplay();
+      showDesktop();
+    }
+    resize();
+    previous = performance.now();
+    frame(previous);
   }
 
   function animatePower(now: number) {
@@ -276,21 +265,48 @@ export async function showWorkstation({
     key.position.copy(rest);
     key.translateY(-KEY_TRAVEL * Math.sin(press * Math.PI));
     power = on ? 1 - progress : progress;
-    display.draw(power);
-    backlight.intensity = 7 * power;
-    reflection.opacity = 1 - power * 0.84;
+    lightDisplay();
     if (progress === 1) {
       on = !on;
       switching = false;
-      button.ariaLabel = on ? "Power key" : "Start computer";
-      desktop.hidden = !on;
+      showDesktop();
+    }
+  }
+
+  function moveThroughGlass(step: number) {
+    const target = reader ? 1 : 0;
+    readerZoom = THREE.MathUtils.clamp(
+      readerZoom + (reader ? step : -step),
+      0,
+      1,
+    );
+    const travel = THREE.MathUtils.smoothstep(readerZoom, 0, 1);
+    const halfHeight = Math.min(size.y, size.x / camera.aspect) / 2;
+    const closeUp =
+      center.z + halfHeight * camera.projectionMatrix.elements[5] * 0.82;
+    camera.position.z = THREE.MathUtils.lerp(
+      camera.position.z,
+      closeUp,
+      travel,
+    );
+    display.material.color.setScalar(
+      reader ? 0 : 1 - THREE.MathUtils.smoothstep(readerZoom, 0, 0.2),
+    );
+    const overlay = reader ?? desktop;
+    if (overlay) {
+      const remaining = Math.abs(target - readerZoom);
+      overlay.style.opacity = String(
+        1 - THREE.MathUtils.smoothstep(remaining, 0, 0.65),
+      );
     }
   }
 
   function frame(now: number) {
     const elapsed = Math.min(now - previous, 100);
     const moving = view.distanceToSquared(pointer) > 0.00001;
+    const zooming = reader ? readerZoom < 1 : readerZoom > 0;
     if (
+      !zooming &&
       !dirty &&
       !switching &&
       !moving &&
@@ -306,18 +322,26 @@ export async function showWorkstation({
     const zoom = THREE.MathUtils.smoothstep(power, 0.13, 1);
     camera.position.set(2.95 + view.x * 0.85, 5.65 + view.y * 0.45, 13.75);
     camera.position.lerp(desktopView, zoom);
+    if (zooming || dirty) {
+      moveThroughGlass(
+        motion.matches ? 1 : Math.max(elapsed, 0) / READER_ZOOM_MS,
+      );
+    }
     camera.lookAt(aim.set(-0.19, 1.96, 0).lerp(center, zoom));
     camera.updateMatrixWorld();
-    if (on && !switching) {
+    if (on && !switching && desktop) {
       const distance = desktopView.z - center.z;
       const pixelsPerUnit =
         (canvas.clientHeight * camera.projectionMatrix.elements[5]) /
         (2 * distance);
-      desktop.style.width = `${size.x * pixelsPerUnit}px`;
+      desktop.style.width = `${Math.min(canvas.clientWidth, size.x * pixelsPerUnit)}px`;
       desktop.style.height = `${size.y * pixelsPerUnit}px`;
     }
     positionKey();
     reflection.map?.offset.set(view.x * 0.052, -view.y * 0.034);
+    if (room.dust.visible && !motion.matches && !on) {
+      room.dust.rotation.z += elapsed * 0.000025;
+    }
     const pulse = motion.matches ? 0 : Math.sin(now * 0.0025);
     const glow = THREE.MathUtils.lerp(1 + 0.28 * pulse, 0.21, power);
     key.material.emissiveIntensity = glow;
@@ -326,14 +350,22 @@ export async function showWorkstation({
     dirty = false;
   }
 
-  resize();
-  frame(performance.now());
+  startClock((hour) => {
+    if (reader) {
+      return;
+    }
+    room.update(hour);
+    dirty = true;
+  });
+  lightDisplay();
+  syncPage();
+  document.addEventListener("astro:after-swap", syncPage);
   button.addEventListener("click", toggle);
-  shutdown.addEventListener("click", toggle);
   window.addEventListener("keydown", (event) => {
     if (
       event.key === "Enter" &&
-      (event.target === document.body || event.target === button)
+      (event.target === button ||
+        (event.target === document.body && location.pathname === "/"))
     ) {
       event.preventDefault();
       if (!event.repeat) {

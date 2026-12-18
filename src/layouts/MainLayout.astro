@@ -1,30 +1,151 @@
 ---
+import Desktop from "@/components/Desktop.astro";
 import BaseHead from "@/components/BaseHead.astro";
-import Navbar from "@/components/Navbar.astro";
-import { SITE_TITLE, SITE_DESCRIPTION } from "@/consts";
-import "@/styles/global.css";
+import { SITE_DESCRIPTION, SITE_TITLE } from "@/consts";
+import { ClientRouter } from "astro:transitions";
 
 interface Props {
   title?: string;
   description?: string;
+  section?: string;
+  reading?: boolean;
+  back?: { label: string; href: string };
 }
 
-const { title = SITE_TITLE, description = SITE_DESCRIPTION } = Astro.props;
+const { title = SITE_TITLE, description = SITE_DESCRIPTION, section, back, reading } = Astro.props;
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang="en" transition:animate="none">
   <head>
     <BaseHead title={title} description={description} />
-    <link
-      rel="stylesheet"
-      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
-    />
+    <ClientRouter />
   </head>
-  <body class="min-h-screen flex flex-col">
-    <Navbar />
-    <div class="flex-1 flex flex-col">
-      <slot />
-    </div>
+  <body>
+    <main class:list={{ reading }}>
+      <div id="machine" data-from-article={reading} transition:persist="computer">
+        <canvas aria-label="A vintage computer with an amber START key"></canvas>
+        <button id="power" hidden aria-label="Start computer"></button>
+        <button id="sound" hidden aria-label="Fan noise" aria-pressed="false">
+          <svg width="18" height="18" viewBox="0 0 18 18" stroke="currentColor" fill="none" stroke-width="1.5" aria-hidden="true">
+            <path d="M2 7h3l4-4v12l-4-4H2z" />
+            <path class="waves" d="M12 6q2 3 0 6m2-8q4 5 0 10" />
+            <path class="mute" d="m12 7 4 4m0-4-4 4" />
+          </svg>
+          Fan noise
+        </button>
+        <p role="status">Loading…</p>
+      </div>
+      {reading ? <slot /> : <Desktop section={section} back={back}><slot /></Desktop>}
+    </main>
+    <script>
+      // Back followed by Escape can cancel the browser transition before its first frame.
+      document.addEventListener("astro:before-swap", ({ viewTransition }) => {
+        viewTransition.ready.catch((error: unknown) => {
+          if (!(error instanceof DOMException && error.name === "AbortError")) {
+            throw error;
+          }
+        });
+      });
+
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") {
+          document.querySelector<HTMLAnchorElement>("#desktop header a, #reader nav a")?.click();
+        }
+      });
+    </script>
   </body>
 </html>
+
+<style>
+  @font-face {
+    font-family: "JetBrains Mono";
+    src: url("/fonts/JetBrainsMono-Regular.woff2") format("woff2");
+    font-weight: 400;
+  }
+  @font-face {
+    font-family: "JetBrains Mono";
+    src: url("/fonts/JetBrainsMono-Bold.woff2") format("woff2");
+    font-weight: 700;
+  }
+  body {
+    margin: 0;
+    background: #000;
+    color: #ffc47a;
+    font: 14px monospace;
+  }
+  main:not(.reading) {
+    display: grid;
+    place-items: center;
+    height: 100dvh;
+    overflow: hidden;
+    position: relative;
+  }
+  .reading canvas {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+  }
+  .reading [role="status"] {
+    display: none;
+  }
+  #machine:not([hidden]) {
+    display: contents;
+  }
+  @media (scripting: enabled) {
+    #machine:not([hidden], [data-on]) + :global(#desktop) {
+      display: none;
+    }
+  }
+  @media (scripting: none) {
+    #machine:not([hidden]) {
+      display: none;
+    }
+  }
+  canvas {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+  }
+  button {
+    position: absolute;
+    color: inherit;
+    background: transparent;
+    min-width: 48px;
+    min-height: 44px;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #power {
+    transform: translate(-50%, -50%);
+  }
+  #sound:not([hidden]) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    right: 16px;
+    font: 12px monospace;
+    letter-spacing: 0.05em;
+    color: #d9cec0;
+    opacity: 0.78;
+  }
+  #sound[aria-pressed="false"] {
+    color: #bdb5ad;
+  }
+  #sound[aria-pressed="true"] .mute,
+  #sound[aria-pressed="false"] .waves {
+    display: none;
+  }
+  button:focus-visible {
+    outline: 2px solid #ffb240;
+    outline-offset: 3px;
+  }
+  p {
+    position: relative;
+  }
+
+</style>

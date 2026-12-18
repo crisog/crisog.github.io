@@ -69,34 +69,49 @@ const fan = defineCue({
   ],
 });
 
-export function setupSound(control: HTMLButtonElement) {
-  let powered = false;
+type SoundParams = {
+  control: HTMLButtonElement;
+  isPowered: () => boolean;
+};
+
+export function setupSound({ control, isPowered }: SoundParams) {
   let motor: Handle | undefined;
 
   function updateSound() {
-    const audible = control.ariaPressed === "true" && !document.hidden;
+    control.hidden = Boolean(document.getElementById("reader"));
+    const audible = !control.hidden && !document.hidden;
     setEnabled(audible);
-    if (audible && powered) {
-      motor = start(fan);
+    if (audible && isPowered() && control.ariaPressed === "true") {
+      motor ??= start(fan);
+      return;
     }
+    if (isPowered()) {
+      motor?.stop();
+    } else {
+      motor?.release();
+    }
+    motor = undefined;
   }
 
-  control.hidden = false;
+  updateSound();
+  document.addEventListener("astro:after-swap", updateSound);
+  document.addEventListener("click", (event) => {
+    if (
+      event.target instanceof Element &&
+      event.target.closest("#desktop a:not([data-article]), #desktop summary")
+    ) {
+      play("type", { volume: 0.36 });
+    }
+  });
   control.addEventListener("click", () => {
     control.ariaPressed = String(control.ariaPressed !== "true");
     updateSound();
   });
   document.addEventListener("visibilitychange", updateSound);
 
-  return (powerOn: boolean) => {
-    powered = powerOn;
+  return () => {
     play(key, { pan: 0.24 });
-    if (powered) {
-      play(ignition);
-      motor = start(fan);
-    } else {
-      motor?.release();
-      play(shutdown);
-    }
+    play(isPowered() ? ignition : shutdown);
+    updateSound();
   };
 }

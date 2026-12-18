@@ -1,25 +1,39 @@
-# Workstation preview
+# Personal website
 
-The current homepage pairs a profile with a project list. This preview tests whether visitors can start a dormant 3D computer from the highlighted key.
+Visitors explore projects, writing and the profile inside a 3D computer.
 
 ## Requirements
 
 - REQ-PC-001. Keep an editable Blender scene. Export its case, keyboard, START key, curved glass and display to glTF. The key must move independently.
 - REQ-PC-002. Render the model with [Three.js WebGPURenderer](https://threejs.org/docs/pages/WebGPURenderer.html). Start with a dark screen and one illuminated START key.
 - REQ-PC-003. A click, tap or Enter powers the CRT on. Show the supplied portrait and allow shutdown. Keep the key usable after a resize.
-- REQ-PC-004. Keep the page silent until START. Pair the key and CRT with quiet sounds. Fade the fan on shutdown. Let visitors mute the machine before or during use. Silence it in a hidden tab.
+- REQ-PC-004. Always play the key and CRT cues on power on and shutdown. The Fan noise switch controls only the background hum. Start with the fan off on each fresh visit. Fade the fan on shutdown. Silence it in a hidden tab.
 - REQ-PC-005. Center the CRT after boot and show a desktop over the portrait. Visitors can browse projects and writing, open the profile and shut down from the desktop.
+- REQ-PC-006. Serve the computer at /. Leave the desktop title area blank. Retire the separate preview page.
+- REQ-PC-007. Keep navigation inside the CRT across projects, the writing index, About and the résumé. Preserve direct URLs, browser history, the powered scene and the sound setting during navigation. Show project details before external destinations.
+- REQ-PC-008. From Writing, move the camera through the CRT into a full-page article. Back and Escape return to Writing. Skip the movement for reduced motion and direct article visits. Keep the power and sound settings across transitions.
+- REQ-PC-009. Render articles immediately, independent of the model. Use 18–20px warm text, amber headings and links, and a column of about 70 characters. Give code and figures extra room. Keep scanlines off the text.
+- REQ-PC-010. Disable sound and hide the control in articles, including when following a link to another post. Restore the previous preference on return to the computer.
+- REQ-PC-011. Generate a static Markdown representation for each public page by appending .md to the path without the trailing slash. Provide /index.md for the homepage. Use only published content. Preserve examples, diagrams, images and links.
+- REQ-PC-012. Use a black sphere favicon with white brushstrokes from the profile picture and the browser title `crisog` across the site. Show the date as `YYYY-MM-DD` followed by a 12-hour clock with AM and PM in Atlantic Standard Time (UTC−4) throughout the year, regardless of visitor location.
+- REQ-PC-013. Light the desk, wall, computer and reflected window using the same Santo Domingo time as the clock. Blend morning sun, neutral midday light, golden hour and cool night continuously without reloading. Keep START visible, the display legible and articles independent of the room.
+- REQ-PC-014. Use “You can call me Cris :)” as the About heading in HTML and Markdown.
 
 ## Scope and acceptance
 
-The scene starts off on every visit. The existing homepage and project links stay available.
+A fresh visit to / starts powered off. A direct content link opens silently. Articles use the whole viewport. External sites and mail handlers open outside the computer.
 
 - [ ] Open the export in the browser. Activate START and see the portrait. Shut down and repeat.
 - [ ] Reopen the Blender file and inspect the separate meshes.
 - [ ] Check keyboard and touch input, desktop and phone framing, and the renderer backend.
-- [ ] Check the browser audio through startup, idle, shutdown, mute and unmute. Enter on the sound control must leave power unchanged.
+- [ ] Check key, startup and shutdown audio with the fan off and on. Confirm silent idle by default and after reload. Enter on the fan control must leave power unchanged.
 - [ ] Open and close each window with the mouse, keyboard or touch. Verify centered framing after resize and shutdown from the desktop.
-
-## Decision
-
-2026-12-18, provisional. Use a separate /workstation route to evaluate the model before replacing the homepage.
+- [ ] Open a project, follow an article series, return through browser history and read the résumé. Verify the same canvas throughout.
+- [ ] Check that direct links and the site navigation work if the renderer cannot load.
+- [ ] Enter and exit a post using the keyboard, pointer and browser history. Check the camera in both directions and with reduced motion.
+- [ ] Open direct links and heading links. Read text, code, diagrams and tables on desktop and phone widths without page-wide horizontal scrolling.
+- [ ] Measure silence in posts and check the return trip from both fan settings.
+- [ ] Request each Markdown file over HTTP and verify content, code samples and links. Check that draft and unknown URLs return 404.
+- [ ] Check the icon at tab sizes and verify the desktop date and clock in different browser time zones, including noon, midnight and the year boundary.
+- [ ] Advance the same browser session through the four lighting conditions and midnight. Check power controls, reduced motion, time zones, the reader and sound.
+- [ ] Check the tab title and favicon on all pages and the greeting in both About formats.

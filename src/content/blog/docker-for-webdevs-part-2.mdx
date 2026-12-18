@@ -124,31 +124,10 @@ This is much better as now, unless your dependencies change, Docker will use cac
 
 #### Visualizing the Difference
 
-<div class="overflow-x-auto">
-  <table class="w-full border-collapse border border-white/20">
-    <thead>
-      <tr class="bg-white/5">
-        <th class="text-center p-4 border border-white/20">Action</th>
-        <th class="text-center p-4 border border-white/20">Original Dockerfile</th>
-        <th class="text-center p-4 border border-white/20">Optimized Dockerfile</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td class="text-center p-4 border border-white/20">First time build<br/><span class="opacity-60">(Fresh install)</span></td>
-        <td class="text-center p-4 border border-white/20 bg-white/5">45s<br/><span class="opacity-60">Full build</span></td>
-        <td class="text-center p-4 border border-white/20 bg-white/5">45s<br/><span class="opacity-60">Full build</span></td>
-      </tr>
-      <tr>
-        <td class="text-center p-4 border border-white/20">Modify source code<br/><span class="opacity-60">(Change app.js)</span></td>
-        <td class="text-center p-4 border border-white/20 bg-white/5">45s<br/><span class="opacity-60">Reinstalls everything</span></td>
-        <td class="text-center p-4 border border-white/20 bg-white/10">5s ✨<br/><span class="opacity-60">Uses cached dependencies</span></td>
-      </tr>
-    </tbody>
-  </table>
-</div>
-
-<br/>
+| Action | Original Dockerfile | Optimized Dockerfile |
+| --- | --- | --- |
+| First time build<br/>(Fresh install) | 45s<br/>Full build | 45s<br/>Full build |
+| Modify source code<br/>(Change app.js) | 45s<br/>Reinstalls everything | 5s ✨<br/>Uses cached dependencies |
 
 ---
 
